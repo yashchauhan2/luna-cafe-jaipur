@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: luna-cafe-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GST_RATE
+        value: "0"
+      - key: RAZORPAY_KEY_ID
+        value: mock
+      - key: RAZORPAY_KEY_SECRET
+        value: mock
+      - key: CAFE_NAME
+        value: Luna Cafe
+      - key: CAFE_CITY
+        value: Jaipur

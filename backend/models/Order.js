@@ -9,7 +9,7 @@ const orderItemSchema = new mongoose.Schema({
 });
 
 // --- Order ---
-const ORDER_STATUSES = ['Pending', 'Preparing', 'Ready'];
+const ORDER_STATUSES = ['Pending', 'Preparing', 'Ready', 'Completed', 'Cancelled'];
 const PAYMENT_METHODS = ['Online', 'Cash'];
 const PAYMENT_STATUSES = ['Pending', 'Paid'];
 
@@ -19,10 +19,22 @@ const orderSchema = new mongoose.Schema({
     required: [true, 'Table number is required'],
     index: true     // indexed for fast per-table lookups
   },
+  customer_name: {
+    type: String,
+    default: 'Guest',
+    trim: true
+  },
+  customer_phone: {
+    type: String,
+    default: '',
+    trim: true
+  },
   items: {
     type: [orderItemSchema],
     validate: [arr => arr.length > 0, 'Order must contain at least one item']
   },
+  subtotal: { type: Number, default: 0, min: 0 },
+  gst_amount: { type: Number, default: 0, min: 0 },
   total_price: {
     type: Number,
     required: true,
@@ -41,7 +53,7 @@ const orderSchema = new mongoose.Schema({
   order_status: {
     type: String,
     default: 'Pending',
-    enum: { values: ORDER_STATUSES, message: 'Order status must be Pending, Preparing, or Ready' }
+    enum: { values: ORDER_STATUSES, message: 'Order status must be Pending, Preparing, Ready, Completed or Cancelled' }
   },
   // Razorpay payment tracking
   razorpay_order_id: { type: String, default: null },

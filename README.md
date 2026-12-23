@@ -143,6 +143,13 @@ npm run dev
 npm run ui:dev
 ```
 
+### Local Cafe Demo and Table QR Codes
+
+- Open the customer start page at `http://localhost:3000`. Choose an available table, or scan a table's QR code with a phone camera.
+- Open `http://localhost:3000/admin` for the demo POS. The demo passcode is `luna123`; use **Table QRs** to print codes for the 10 tables.
+- QR codes use the address shown in the **Website URL** field. `localhost` only works on this computer; for a phone demo, run both servers on the same Wi-Fi and use the computer's LAN IP (or use your deployed HTTPS site URL). Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` in `ui-system/.env.local` when needed.
+- A table is unavailable while it has a cash order or a paid online order that has not been marked Completed in the POS. Unpaid online checkouts do not reserve a table.
+
 ---
 
 ## API Reference

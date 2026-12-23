@@ -2,49 +2,43 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const [tableNumber, setTableNumber] = useState(null);
 
   useEffect(() => {
-    setTableNumber(localStorage.getItem('tableNumber'));
-    const handleStorage = () => {
-      setTableNumber(localStorage.getItem('tableNumber'));
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    const syncTable = () => setTableNumber(localStorage.getItem('tableNumber'));
+    syncTable();
+    window.addEventListener('storage', syncTable);
+    return () => window.removeEventListener('storage', syncTable);
   }, []);
 
   return (
-    <header className="fixed top-2 sm:top-4 inset-x-2 sm:inset-x-4 md:inset-x-auto md:w-full md:max-w-4xl md:left-1/2 md:-translate-x-1/2 z-[60] glass border border-white/10 shadow-soft rounded-2xl sm:rounded-[2rem]">
-      <div className="px-3.5 sm:px-5 h-14 sm:h-16 flex items-center justify-between">
-        <Link href="/menu" className="group flex items-center gap-2.5 sm:gap-4 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/50 rounded-xl">
-          <motion.div 
-            whileHover={{ scale: 1.08, rotate: -4 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 20 }}
-            className="w-9 h-9 sm:w-10 sm:h-10 bg-text-main rounded-xl flex items-center justify-center text-background font-black text-sm sm:text-base shadow-lg shadow-black/10 group-hover:shadow-[0_0_15px_rgba(255,90,43,0.3)] transition-all shrink-0"
-          >
-            LC
-          </motion.div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-black text-text-main tracking-tight leading-none group-hover:text-primary transition-colors truncate">
-              Luna Cafe
-            </h1>
-            <div className="flex items-center gap-1.5 sm:gap-2 mt-1">
-              <span className="text-[10px] sm:text-xs font-bold text-text-muted uppercase tracking-wider opacity-80">Cafe & Dining</span>
-              {tableNumber && (
-                <span className="text-[9px] sm:text-[10px] font-black text-primary uppercase tracking-wider px-2 py-0.5 glass-vibrant rounded-md">
-                  T{tableNumber}
-                </span>
-              )}
-            </div>
+    <header className="sticky top-0 z-40 w-full bg-surface/95 backdrop-blur-md border-b border-border">
+      <div className="container-premium h-14 flex items-center justify-between gap-4">
+        <Link
+          href={tableNumber ? `/menu?table=${encodeURIComponent(tableNumber)}` : "/map"}
+          className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <div className="w-8 h-8 rounded-lg bg-secondary border border-border text-primary flex items-center justify-center shrink-0">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.5}>
+              <path d="M5 8h11v5.5A4.5 4.5 0 0 1 11.5 18h-2A4.5 4.5 0 0 1 5 13.5V8Z" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 21h7M7 5h7" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-base font-semibold text-text-main truncate">Luna Cafe</span>
+            <span className="hidden sm:inline text-xs text-text-muted">Jaipur</span>
+            {tableNumber && (
+              <span className="text-xs font-medium text-primary tabular-nums px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20">
+                Table {tableNumber}
+              </span>
+            )}
           </div>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-2">
           <ThemeToggle />
         </div>
       </div>

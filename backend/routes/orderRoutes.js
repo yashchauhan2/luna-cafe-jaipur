@@ -2,21 +2,23 @@ const express = require('express');
 const router = express.Router();
 const asyncHandler = require('../middlewares/asyncHandler');
 const { validateObjectId } = require('../middlewares/validate');
+const { requireAdmin } = require('../controllers/authController');
 const orderController = require('../controllers/orderController');
 
-// GET  /api/orders                    — List all orders (optional ?status= filter)
-router.get('/', asyncHandler(orderController.getAllOrders));
+// GET  /api/orders                    - All orders (ADMIN ONLY, optional ?status=)
+router.get('/', requireAdmin, asyncHandler(orderController.getAllOrders));
 
-// POST /api/orders                    — Create a new order
+// POST /api/orders                    - Customer places an order (public)
 router.post('/', asyncHandler(orderController.createOrder));
 
-// GET  /api/orders/table/:tableNumber — Get orders for a specific table
+// GET  /api/orders/table/:tableNumber - Orders for a table (public, no phone numbers)
 router.get('/table/:tableNumber', asyncHandler(orderController.getOrdersByTable));
 
-// POST /api/orders/batch         — Fetch multiple specific orders
+// POST /api/orders/batch              - Customer's own order history (public, no phone numbers)
 router.post('/batch', asyncHandler(orderController.getOrdersBatch));
 
-// POST /api/orders/:id/status         — Update order status
-router.post('/:id/status', validateObjectId, asyncHandler(orderController.updateOrderStatus));
+// POST/PATCH /api/orders/:id/status   - Staff update (ADMIN ONLY)
+router.post('/:id/status', requireAdmin, validateObjectId, asyncHandler(orderController.updateOrderStatus));
+router.patch('/:id/status', requireAdmin, validateObjectId, asyncHandler(orderController.updateOrderStatus));
 
 module.exports = router;

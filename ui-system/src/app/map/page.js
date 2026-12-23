@@ -2,7 +2,6 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import BottomNav from "@/components/BottomNav";
 import Button from "@/components/Button";
@@ -12,7 +11,11 @@ import { API_ENDPOINTS, fetchApi } from "@/lib/api";
 
 const CanteenMap = dynamic(() => import("@/components/CanteenMap"), {
   ssr: false,
-  loading: () => <div className="w-full aspect-square max-w-[500px] bg-secondary/30 rounded-3xl animate-pulse flex items-center justify-center font-bold text-text-muted">Loading Map...</div>
+  loading: () => (
+    <div className="w-full aspect-[450/350] max-w-[520px] bg-secondary/40 rounded-2xl border border-border flex items-center justify-center text-sm text-text-muted">
+      Loading floor plan
+    </div>
+  )
 });
 
 function MapContent() {
@@ -21,156 +24,149 @@ function MapContent() {
   const showToast = useToast();
   const [selectedTable, setSelectedTable] = useState(null);
   const [dynamicStatuses, setDynamicStatuses] = useState([]);
+  const [statusesReady, setStatusesReady] = useState(false);
 
-  // Fetch table statuses from backend
   useEffect(() => {
     const fetchStatuses = async () => {
       try {
         const data = await fetchApi(API_ENDPOINTS.TABLES);
         setDynamicStatuses(data);
+        setStatusesReady(true);
       } catch (err) {
         console.error(`Failed to fetch table statuses from ${API_ENDPOINTS.TABLES}:`, err);
-        showToast({ type: 'error', message: 'Connection lost to server. Retrying...' });
+        setStatusesReady(false);
       }
     };
 
     fetchStatuses();
-    const interval = setInterval(fetchStatuses, 5000); // Poll every 5s
+    const interval = setInterval(fetchStatuses, 5000);
     return () => clearInterval(interval);
   }, []);
 
-  // Initialize from URL or localStorage
   useEffect(() => {
     const urlTable = searchParams.get('table');
-    const savedTable = localStorage.getItem('tableNumber');
-    
     if (urlTable) {
       setSelectedTable(urlTable);
-      localStorage.setItem('tableNumber', urlTable);
-    } else if (savedTable) {
-      setSelectedTable(savedTable);
+    } else {
+      setSelectedTable(null);
     }
   }, [searchParams]);
 
   const handleTableSelect = (id) => {
+    if (!statusesReady || dynamicStatuses.find((table) => table.id === id)?.status !== 'available') {
+      return;
+    }
     setSelectedTable(id);
     localStorage.setItem('tableNumber', id);
     showToast({ type: 'success', message: `Table ${id} selected` });
   };
 
   const handleConfirm = () => {
-    if (!selectedTable) {
-      showToast({ type: 'error', message: 'Please select a table first' });
+    if (!selectedTable || !statusesReady || dynamicStatuses.find((table) => table.id === selectedTable)?.status !== 'available') {
+      showToast({ type: 'error', message: 'Please select an available table first' });
       return;
     }
-    router.push('/menu');
+    router.push(`/menu?table=${encodeURIComponent(selectedTable)}`);
   };
 
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-20 sm:pt-28 pb-10 flex flex-col items-center">
-      <motion.div 
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-6"
-      >
-        <span className="text-[10px] sm:text-xs font-black text-primary uppercase tracking-widest">Luna Cafe Dine-In</span>
-        <h1 className="text-2xl sm:text-3xl font-black text-text-main tracking-tight mt-1 mb-1.5 italic">
-          Select Your Table
+    <main className="container-premium max-w-3xl pt-6 sm:pt-8 pb-10 flex flex-col items-center">
+      <div className="text-center mb-6">
+        <p className="text-xs font-medium text-primary">Luna Cafe · Jaipur</p>
+        <h1 className="text-2xl sm:text-3xl font-medium text-text-main mt-1 mb-1.5">
+          Select your table
         </h1>
-        <p className="text-text-muted text-xs sm:text-sm font-medium max-w-xs mx-auto">
-          Tap your table on the floorplan or choose below to place your order.
+        <p className="text-text-muted text-sm max-w-sm mx-auto">
+          Choose an open table below, or scan the QR sticker on your table
         </p>
-      </motion.div>
+        {!statusesReady && (
+          <p role="status" className="mt-2 text-xs font-medium text-primary">
+            Checking table availability
+          </p>
+        )}
+      </div>
 
-      {/* Interactive Map */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 0.1 }}
-        className="w-full flex justify-center mb-6"
-      >
-        <CanteenMap 
-          selectedTableId={selectedTable} 
-          onTableSelect={handleTableSelect} 
+      {/* Floor Map */}
+      <div className="w-full flex justify-center mb-6">
+        <CanteenMap
+          selectedTableId={selectedTable}
+          onTableSelect={handleTableSelect}
           dynamicStatuses={dynamicStatuses}
         />
-      </motion.div>
+      </div>
 
-      {/* Quick Mobile Table Selector (Easy Thumb Tap) */}
+      {/* Quick Mobile Table Selector */}
       <div className="w-full max-w-md mb-6">
-        <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider mb-2 text-center">Quick Select Table</p>
+        <p className="text-xs font-medium text-text-muted mb-2 text-center">Quick select</p>
         <div className="grid grid-cols-5 gap-2">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map(tNum => {
             const isSelected = selectedTable === tNum;
             const statusObj = dynamicStatuses.find(d => d.id === tNum);
+            const isAvailable = statusesReady && statusObj?.status === 'available';
             const isOccupied = statusObj?.status === 'occupied';
 
             return (
-              <motion.button
+              <button
                 key={tNum}
                 type="button"
-                whileTap={{ scale: isOccupied ? 1 : 0.92 }}
-                disabled={isOccupied}
+                disabled={!isAvailable}
                 onClick={() => handleTableSelect(tNum)}
-                className={`h-11 rounded-xl font-black text-xs transition-all flex flex-col items-center justify-center border ${
-                  isSelected 
-                    ? 'bg-primary text-white border-primary shadow-md scale-105' 
-                    : isOccupied 
-                    ? 'bg-secondary/40 text-text-muted/40 border-border/30 cursor-not-allowed'
-                    : 'bg-surface hover:bg-secondary text-text-main border-border/60'
+                className={`h-11 rounded-lg font-medium text-xs tabular-nums transition-colors duration-150 active:scale-[0.98] flex flex-col items-center justify-center border ${
+                  isSelected
+                    ? 'bg-primary text-white border-primary'
+                    : !isAvailable
+                    ? 'bg-secondary/40 text-text-muted/50 border-border cursor-not-allowed'
+                    : 'bg-surface hover:bg-secondary text-text-main border-border'
                 }`}
               >
                 <span>T{tNum}</span>
-                <span className="text-[9px] font-normal opacity-70 leading-none">
-                  {isOccupied ? 'Taken' : isSelected ? 'Chosen' : 'Free'}
+                <span className="text-[10px] opacity-80 leading-none mt-0.5">
+                  {isOccupied ? 'Taken' : isSelected ? 'Chosen' : isAvailable ? 'Free' : '—'}
                 </span>
-              </motion.button>
+              </button>
             );
           })}
         </div>
       </div>
 
       {/* Confirmation Card */}
-      <motion.form 
+      <form
         onSubmit={(e) => { e.preventDefault(); handleConfirm(); }}
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15 }}
-        className="w-full max-w-sm bg-surface rounded-3xl p-5 sm:p-6 border border-border/60 shadow-lg flex flex-col items-center"
+        className="w-full max-w-sm bg-surface rounded-2xl p-5 border border-border shadow-soft flex flex-col items-center"
       >
         <div className="flex items-center justify-around w-full mb-5">
           <div className="text-center">
-            <p className="text-[10px] font-black text-text-muted uppercase tracking-wider mb-0.5">Selected Table</p>
-            <h3 className="text-2xl sm:text-3xl font-black text-primary">
-              {selectedTable ? `Table ${selectedTable}` : '--'}
-            </h3>
+            <p className="text-xs text-text-muted mb-1">Selected table</p>
+            <p className="text-2xl font-semibold text-primary tabular-nums">
+              {selectedTable ? `Table ${selectedTable}` : '—'}
+            </p>
           </div>
-          <div className="h-8 w-px bg-border/60" />
+          <div className="h-8 w-px bg-border" />
           <div className="text-center">
-            <p className="text-[10px] font-black text-text-muted uppercase tracking-wider mb-0.5">Status</p>
-            <h3 className="text-xs sm:text-sm font-bold text-text-main">
-              {selectedTable ? 'Ready to Order' : 'Please Choose'}
-            </h3>
+            <p className="text-xs text-text-muted mb-1">Status</p>
+            <p className="text-sm font-medium text-text-main">
+              {selectedTable ? 'Ready to order' : 'Select a table'}
+            </p>
           </div>
         </div>
 
-        <Button 
+        <Button
           type="submit"
-          className="w-full h-13 sm:h-14 text-sm sm:text-base font-black shadow-md rounded-2xl active:scale-98"
-          disabled={!selectedTable}
+          className="h-11 text-sm font-medium"
+          disabled={!selectedTable || !statusesReady}
         >
-          {selectedTable ? 'Confirm & View Luna Menu' : 'Select a Table Above'}
+          {!statusesReady ? 'Checking availability' : selectedTable ? 'Open menu' : 'Select a free table above'}
         </Button>
-      </motion.form>
+      </form>
     </main>
   );
 }
 
 export default function MapPage() {
   return (
-    <div className="min-h-screen bg-background pb-32">
+    <div className="min-h-screen bg-background pb-28">
       <Navbar />
-      <Suspense fallback={<div className="flex items-center justify-center pt-20"><div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" /></div>}>
+      <Suspense fallback={<div className="flex items-center justify-center pt-20 text-sm text-text-muted">Loading</div>}>
         <MapContent />
       </Suspense>
       <BottomNav />

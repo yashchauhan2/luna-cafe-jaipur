@@ -13,6 +13,7 @@ ui-system/out/
 .env.test.local
 .env.production.local
 ui-system/.env*
+!ui-system/.env.example
 
 # OS Files
 .DS_Store

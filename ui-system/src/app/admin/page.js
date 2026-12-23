@@ -1,52 +1,57 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/components/ToastProvider";
 import { useSocket } from "@/components/SocketProvider";
-import { API_ENDPOINTS } from "@/lib/api";
+import { API_ENDPOINTS, adminFetch, getAdminToken, setAdminToken, clearAdminToken, resolveImageUrl } from "@/lib/api";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Button from "@/components/Button";
 
 const AdminAnalytics = dynamic(() => import("@/components/AdminAnalytics"), {
   ssr: false,
-  loading: () => <div className="w-full h-[600px] bg-secondary/20 rounded-[2rem] animate-pulse flex items-center justify-center font-bold text-text-muted">Loading Analytics...</div>
+  loading: () => (
+    <div className="w-full h-[460px] bg-surface border border-border rounded-2xl flex items-center justify-center text-sm text-text-muted">
+      Loading analytics
+    </div>
+  )
 });
 
-const ADMIN_PASSWORD = "luna123";
-
-// Premium Icons Set
 const Icons = {
-  Menu: () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>,
-  X: () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>,
-  Orders: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>,
-  Inventory: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>,
-  Analytics: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg>,
-  Search: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
-  Logout: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>,
-  ChevronLeft: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>,
-  ChevronRight: () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+  Menu: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>,
+  X: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>,
+  Orders: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>,
+  Inventory: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>,
+  Analytics: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" /></svg>,
+  QR: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" /></svg>,
+  Search: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
+  Logout: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>,
+  ChevronLeft: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>,
+  ChevronRight: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>,
+  Print: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>,
+  Bell: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 00-9.33-4.985M9 17v1a3 3 0 006 0v-1m-6 0h6" /></svg>,
+  User: () => <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>,
+  Cup: () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path d="M5 8h11v5.5A4.5 4.5 0 0 1 11.5 18h-2A4.5 4.5 0 0 1 5 13.5V8Z" strokeLinecap="round" strokeLinejoin="round"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 21h7M7 5h7" strokeLinecap="round"/></svg>
 };
 
 export default function AdminDashboard() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [password, setPassword] = useState("");
   const [activeTab, setActiveTab] = useState("Orders");
-  
-  // Layout State
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  // Data State
   const [orders, setOrders] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
   const [kitchenStatus, setKitchenStatus] = useState("Normal");
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingMenu, setLoadingMenu] = useState(true);
+  const tableCount = 10;
+  const [qrBaseUrl, setQrBaseUrl] = useState(process.env.NEXT_PUBLIC_SITE_URL || "");
 
-  // Filters & Pagination
   const [filter, setFilter] = useState("All");
   const [orderSearch, setOrderSearch] = useState("");
   const [orderPage, setOrderPage] = useState(1);
@@ -54,7 +59,6 @@ export default function AdminDashboard() {
   const [inventoryCategory, setInventoryCategory] = useState("All");
   const [inventoryPage, setInventoryPage] = useState(1);
 
-  // Kitchen Audio Chime helper (Web Audio API synth)
   const playKitchenChime = () => {
     if (typeof window === 'undefined') return;
     try {
@@ -62,11 +66,11 @@ export default function AdminDashboard() {
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
-      
+
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(587.33, now); // D5
+      osc1.frequency.setValueAtTime(587.33, now);
       gain1.gain.setValueAtTime(0.35, now);
       gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
       osc1.connect(gain1);
@@ -77,7 +81,7 @@ export default function AdminDashboard() {
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(880, now + 0.12); // A5
+      osc2.frequency.setValueAtTime(880, now + 0.12);
       gain2.gain.setValueAtTime(0.45, now + 0.12);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
       osc2.connect(gain2);
@@ -89,10 +93,9 @@ export default function AdminDashboard() {
     }
   };
 
-  // Modals & Forms
   const [isMenuModalOpen, setIsMenuModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [newMenuItem, setNewMenuItem] = useState({ name: "", price: "", category: "Meals", image: null });
+  const [newMenuItem, setNewMenuItem] = useState({ name: "", price: "", category: "Burgers", image: null });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -100,19 +103,49 @@ export default function AdminDashboard() {
   const showToast = useToast();
   const socket = useSocket();
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedToken = getAdminToken();
+      if (savedToken) {
+        setIsLoggedIn(true);
+      }
+    }
+  }, []);
+
+  const getTableMenuUrl = (tableNumber) => {
+    try {
+      const base = qrBaseUrl.trim() || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
+      const target = new URL(base);
+      if (target.protocol !== 'http:' && target.protocol !== 'https:') return '';
+      target.pathname = '/menu';
+      target.search = '';
+      target.searchParams.set('table', String(tableNumber));
+      return target.toString();
+    } catch {
+      return '';
+    }
+  };
+
   const fetchOrders = async () => {
     try {
-      const res = await fetch(API_ENDPOINTS.ORDERS);
+      const res = await adminFetch(API_ENDPOINTS.ORDERS);
+      if (res.status === 401) { handleLogout(); return; }
       if (res.ok) {
         const data = await res.json();
         const formatted = data.map(o => ({
           id: o.id,
           table_number: o.table_number,
+          customer_name: o.customer_name || 'Guest',
+          customer_phone: o.customer_phone || '',
+          payment_method: o.payment_method || 'Online',
+          payment_status: o.payment_status || 'Pending',
           total: `₹${o.total_price.toFixed(2)}`,
+          rawTotal: o.total_price,
           status: o.order_status,
           items: o.items,
+          created_at: o.created_at,
           time: new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        })).reverse();
+        }));
         setOrders(formatted);
       }
     } catch (err) { console.error(err); } finally { setLoadingOrders(false); }
@@ -147,35 +180,51 @@ export default function AdminDashboard() {
     if (!socket || !isLoggedIn) return;
     socket.on('new_order', () => {
       if (soundEnabled) playKitchenChime();
-      showToast({ type: 'info', message: '🔔 New Order Received!' });
+      showToast({ type: 'info', message: 'New order received' });
       fetchOrders();
     });
     socket.on('order_updated', fetchOrders);
+    socket.on('payment_verified', fetchOrders);
     socket.on('kitchen_status_updated', (data) => setKitchenStatus(data.kitchen_status));
     return () => {
       socket.off('new_order');
       socket.off('order_updated');
+      socket.off('payment_verified');
       socket.off('kitchen_status_updated');
     };
   }, [socket, isLoggedIn, soundEnabled]);
 
   const handleUpdateStatus = async (id, status) => {
     try {
-      const res = await fetch(`${API_ENDPOINTS.ORDERS}/${id}/status`, {
+      const res = await adminFetch(`${API_ENDPOINTS.ORDERS}/${id}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ order_status: status }),
       });
       if (res.ok) {
         fetchOrders();
-        showToast({ type: 'success', message: `Order marked as ${status}` });
+        showToast({ type: 'success', message: `Order marked ${status}` });
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const handleUpdatePayment = async (id, payment_status) => {
+    try {
+      const res = await adminFetch(`${API_ENDPOINTS.ORDERS}/${id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payment_status }),
+      });
+      if (res.ok) {
+        fetchOrders();
+        showToast({ type: 'success', message: `Payment marked ${payment_status}` });
       }
     } catch (err) { console.error(err); }
   };
 
   const handleUpdateKitchenStatus = async (status) => {
     try {
-      const res = await fetch(API_ENDPOINTS.STATUS, {
+      const res = await adminFetch(API_ENDPOINTS.STATUS, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
@@ -186,7 +235,7 @@ export default function AdminDashboard() {
 
   const toggleStock = async (item) => {
     try {
-      const res = await fetch(`${API_ENDPOINTS.MENU}/${item.id}/stock`, {
+      const res = await adminFetch(`${API_ENDPOINTS.MENU}/${item.id}/stock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ in_stock: item.in_stock ? 0 : 1 }),
@@ -198,7 +247,7 @@ export default function AdminDashboard() {
   const handleAddMenuItem = async (e) => {
     e.preventDefault();
     if (!newMenuItem.name.trim() || !newMenuItem.price) {
-      showToast({ type: 'error', message: 'Please fill all required fields' });
+      showToast({ type: 'error', message: 'Fill all required fields' });
       return;
     }
     setIsSubmitting(true);
@@ -208,12 +257,12 @@ export default function AdminDashboard() {
       formData.append("price", parseFloat(newMenuItem.price));
       formData.append("category", newMenuItem.category);
       if (newMenuItem.image) formData.append("image", newMenuItem.image);
-      const res = await fetch(API_ENDPOINTS.MENU, { method: "POST", body: formData });
+      const res = await adminFetch(API_ENDPOINTS.MENU, { method: "POST", body: formData });
       if (res.ok) {
         setIsMenuModalOpen(false);
-        setNewMenuItem({ name: "", price: "", category: "Meals", image: null });
+        setNewMenuItem({ name: "", price: "", category: "Burgers", image: null });
         fetchMenu();
-        showToast({ type: 'success', message: 'Menu item added successfully' });
+        showToast({ type: 'success', message: 'Menu item added' });
       } else showToast({ type: 'error', message: 'Failed to add menu item' });
     } catch (err) { showToast({ type: 'error', message: 'Error adding menu item' }); }
     finally { setIsSubmitting(false); }
@@ -222,12 +271,12 @@ export default function AdminDashboard() {
   const handleEditMenuItem = async (e) => {
     e.preventDefault();
     if (!editingItem.name.trim() || !editingItem.price) {
-      showToast({ type: 'error', message: 'Please fill all required fields' });
+      showToast({ type: 'error', message: 'Fill all required fields' });
       return;
     }
     setIsSubmitting(true);
     try {
-      const res = await fetch(`${API_ENDPOINTS.MENU}/${editingItem.id}`, {
+      const res = await adminFetch(`${API_ENDPOINTS.MENU}/${editingItem.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editingItem.name, price: parseFloat(editingItem.price), category: editingItem.category }),
@@ -238,40 +287,161 @@ export default function AdminDashboard() {
     finally { setIsSubmitting(false); }
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     if (!password.trim()) {
-      showToast({ type: 'error', message: 'Password is required' });
+      showToast({ type: 'error', message: 'Passcode is required' });
       return;
     }
     setIsLoggingIn(true);
-    setTimeout(() => {
-      if (password === ADMIN_PASSWORD) {
+    try {
+      const res = await fetch(`${API_ENDPOINTS.AUTH}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token) {
+        setAdminToken(data.token);
         setIsLoggedIn(true);
-        showToast({ type: 'success', message: 'Access Granted' });
+        showToast({ type: 'success', message: 'Luna Cafe POS unlocked' });
       } else {
-        showToast({ type: 'error', message: 'Access Denied' });
+        showToast({ type: 'error', message: data.error || 'Invalid passcode' });
       }
+    } catch (err) {
+      showToast({ type: 'error', message: 'Cannot reach the cafe server' });
+    } finally {
       setIsLoggingIn(false);
-    }, 500);
+    }
+  };
+
+  const handleLogout = () => {
+    fetch(`${API_ENDPOINTS.AUTH}/logout`, { method: "POST", headers: { Authorization: `Bearer ${getAdminToken() || ""}` } }).catch(() => {});
+    setIsLoggedIn(false);
+    clearAdminToken();
   };
 
   const handleRemoveMenuItem = async (id) => {
     try {
-      const res = await fetch(`${API_ENDPOINTS.MENU}/${id}`, { method: "DELETE" });
-      if (res.ok) { 
-        setMenuItems((prev) => prev.filter((i) => i.id !== id)); 
-        showToast({ type: 'success', message: 'Item removed' }); 
+      const res = await adminFetch(`${API_ENDPOINTS.MENU}/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setMenuItems((prev) => prev.filter((i) => i.id !== id));
+        showToast({ type: 'success', message: 'Item removed' });
       } else showToast({ type: 'error', message: 'Failed to remove item' });
     } catch (err) { showToast({ type: 'error', message: 'Error removing item' }); }
     finally { setDeleteConfirm(null); }
   };
 
-  // Pagination & Filtering Logic
+  const handlePrintKOT = (order) => {
+    const printWindow = window.open('', '_blank', 'width=380,height=520');
+    if (!printWindow) return;
+    const itemsHtml = order.items.map(item => `
+      <div style="display:flex; justify-content:space-between; margin:4px 0; font-size:14px;">
+        <span><b>${item.quantity}x</b> ${item.name}</span>
+        <span>₹${(item.price * item.quantity).toFixed(2)}</span>
+      </div>
+    `).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>KOT - Table ${order.table_number}</title>
+          <style>
+            @media print { @page { margin: 0; } body { margin: 10px; } }
+            body { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.4; color: #000; width: 72mm; }
+            .center { text-align: center; }
+            .dashed { border-bottom: 1px dashed #000; padding: 6px 0; margin: 6px 0; }
+            .table-badge { font-size: 20px; font-weight: 700; margin: 6px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="center">
+            <div style="font-size:16px; font-weight:700;">LUNA CAFE · JAIPUR</div>
+            <div style="font-size:11px;">Kitchen Order Ticket</div>
+            <div class="table-badge">Table ${order.table_number}</div>
+            <div style="font-size:11px;">#${order.id.slice(-6)} · ${order.time}</div>
+            ${order.customer_name && order.customer_name !== 'Guest' ? `<div style="font-size:12px; margin-top:3px;">Guest: ${order.customer_name} ${order.customer_phone ? `(${order.customer_phone})` : ''}</div>` : ''}
+          </div>
+          <div class="dashed">${itemsHtml}</div>
+          <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px; margin: 6px 0;">
+            <span>Total</span>
+            <span>${order.total}</span>
+          </div>
+          <div class="dashed center" style="font-size:11px;">
+            Payment: <b>${order.payment_method} (${order.payment_status || 'Pending'})</b>
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  };
+
+  const handlePrintAllQRs = () => {
+    const firstTableUrl = getTableMenuUrl(1);
+    if (!firstTableUrl) {
+      showToast({ type: 'error', message: 'Enter a valid website URL for the table QR codes' });
+      return;
+    }
+    const printWindow = window.open('', '_blank', 'width=800,height=900');
+    if (!printWindow) {
+      showToast({ type: 'error', message: 'Allow pop-ups to print table QR codes' });
+      return;
+    }
+
+    const qrCardsHtml = Array.from({ length: tableCount }, (_, i) => i + 1).map(num => {
+      const targetUrl = getTableMenuUrl(num);
+      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(targetUrl)}`;
+      return `
+        <div style="border: 1.5px solid #1f1b16; border-radius: 12px; padding: 16px; text-align: center; width: 200px; page-break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; margin: 8px;">
+          <div style="font-size: 15px; font-weight: 700;">Luna Cafe</div>
+          <div style="font-size: 11px; color: #5e554a;">Jaipur</div>
+          <div style="margin: 10px 0;">
+            <img src="${qrApiUrl}" width="150" height="150" style="display: block; margin: 0 auto;" />
+          </div>
+          <div style="background: #1f1b16; color: #fff; font-size: 14px; font-weight: 600; padding: 4px 14px; border-radius: 6px; display: inline-block;">
+            Table ${num}
+          </div>
+          <div style="font-size: 10px; margin-top: 6px; color: #5e554a;">Scan camera to order</div>
+        </div>
+      `;
+    }).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Luna Cafe Jaipur - Table QR Codes</title>
+          <style>
+            @media print { body { margin: 15px; } }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; }
+            .grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: flex-start; }
+          </style>
+        </head>
+        <body>
+          <h2 style="margin-bottom: 4px;">Luna Cafe, Jaipur — Table QR Codes</h2>
+          <p style="font-size: 12px; color: #666; margin-bottom: 20px;">Cut along the borders and place on each table.</p>
+          <div class="grid">${qrCardsHtml}</div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 400);
+  };
+
   const filteredOrders = orders
     .filter((o) => filter === "All" || o.status === filter)
-    .filter((o) => o.id.toString().includes(orderSearch) || o.table_number.toString().includes(orderSearch));
-  
+    .filter((o) => o.id.toString().includes(orderSearch) || o.table_number.toString().includes(orderSearch) || (o.customer_name && o.customer_name.toLowerCase().includes(orderSearch.toLowerCase())));
+
   const ORDERS_PER_PAGE = 8;
   const paginatedOrders = filteredOrders.slice((orderPage - 1) * ORDERS_PER_PAGE, orderPage * ORDERS_PER_PAGE);
   const totalOrderPages = Math.ceil(filteredOrders.length / ORDERS_PER_PAGE);
@@ -290,9 +460,12 @@ export default function AdminDashboard() {
   const preparingCount = orders.filter((o) => o.status === "Preparing").length;
   const readyCount = orders.filter((o) => o.status === "Ready").length;
   const completedCount = orders.filter((o) => o.status === "Completed").length;
-  const totalRevenue = orders.reduce((sum, o) => sum + parseFloat(o.total.replace("₹", "")), 0);
+  const cancelledCount = orders.filter((o) => o.status === "Cancelled").length;
+  const activeSalesOrders = orders.filter((o) => o.status !== "Cancelled");
+  const totalRevenue = activeSalesOrders.reduce((sum, o) => sum + (Number.isFinite(o.rawTotal) ? o.rawTotal : parseFloat(o.total.replace("₹", ""))), 0);
+
   const itemFrequency = {};
-  orders.forEach((o) => o.items.forEach((i) => { itemFrequency[i.name] = (itemFrequency[i.name] || 0) + i.quantity; }));
+  activeSalesOrders.forEach((o) => o.items.forEach((i) => { itemFrequency[i.name] = (itemFrequency[i.name] || 0) + i.quantity; }));
   const topItems = Object.entries(itemFrequency).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   const hourlyRevenue = Array.from({ length: 24 }, (_, i) => ({
@@ -300,10 +473,10 @@ export default function AdminDashboard() {
     orders: 0,
     revenue: 0
   }));
-  orders.forEach(o => {
+  activeSalesOrders.forEach(o => {
     const hour = new Date(o.created_at || Date.now()).getHours();
     hourlyRevenue[hour].orders += 1;
-    hourlyRevenue[hour].revenue += parseFloat(o.total.replace("₹", ""));
+    hourlyRevenue[hour].revenue += Number.isFinite(o.rawTotal) ? o.rawTotal : parseFloat(o.total.replace("₹", ""));
   });
   const peakHoursData = hourlyRevenue.filter(h => h.orders > 0);
 
@@ -313,32 +486,46 @@ export default function AdminDashboard() {
   });
   const categoryData = Object.entries(categoryTotals).map(([name, value]) => ({ name, value }));
 
-  const COLORS = ['#ff5a2b', '#ff734d', '#ff8b6e', '#ffa48f', '#ffbcaf'];
-
   const getStatusColor = (status) => {
     switch (status) {
-      case 'Pending': return 'text-amber-500 bg-amber-500/10 border-amber-500/20';
-      case 'Preparing': return 'text-blue-500 bg-blue-500/10 border-blue-500/20';
-      case 'Ready': return 'text-green-500 bg-green-500/10 border-green-500/20';
-      case 'Completed': return 'text-text-muted bg-secondary border-border/50';
-      default: return 'text-text-muted';
+      case 'Pending': return 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20';
+      case 'Preparing': return 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20';
+      case 'Ready': return 'text-green-600 dark:text-green-400 bg-green-500/10 border-green-500/20';
+      case 'Completed': return 'text-text-muted bg-secondary border-border';
+      case 'Cancelled': return 'text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20';
+      default: return 'text-text-muted bg-secondary border-border';
     }
   };
 
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
-        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-surface p-10 md:p-12 rounded-[2.5rem] border border-border/40 shadow-card w-full max-w-md text-center">
-          <div className="w-20 h-20 bg-text-main rounded-[1.5rem] flex items-center justify-center text-background text-3xl mb-8 mx-auto shadow-xl">
-            <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        <div className="bg-surface p-8 rounded-2xl border border-border shadow-soft w-full max-w-sm">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <p className="text-xs font-medium text-primary">Luna Cafe · Jaipur</p>
+              <h1 className="text-2xl font-medium text-text-main mt-1">Staff POS</h1>
+            </div>
+            <div className="w-10 h-10 bg-secondary border border-border text-primary rounded-lg flex items-center justify-center shrink-0">
+              <Icons.Cup />
+            </div>
           </div>
-          <h2 className="text-3xl font-black text-text-main tracking-tight mb-2">Admin Portal</h2>
-          <p className="text-text-muted text-sm font-bold mb-10 opacity-80">Secure login required</p>
-          <form onSubmit={handleLogin} className="w-full flex flex-col items-center">
-            <input type="password" placeholder="Enter security key" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoggingIn} className="w-full bg-secondary border border-border/50 rounded-2xl px-6 py-4 mb-6 focus:outline-none focus:border-primary/50 focus:ring-4 focus:ring-primary/20 text-center font-black tracking-[0.3em] transition-all disabled:opacity-50" aria-label="Security Key" />
-            <Button type="submit" disabled={isLoggingIn} className="py-4 rounded-2xl w-full">{isLoggingIn ? 'Authenticating...' : 'Authorize Access'}</Button>
+          <p className="text-text-muted text-sm mb-6">Enter the kitchen terminal passcode to manage live orders and menu items.</p>
+          <form onSubmit={handleLogin} className="space-y-3">
+            <input
+              type="password"
+              placeholder="Passcode"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoggingIn}
+              className="w-full bg-secondary border border-border rounded-lg px-4 h-11 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm tabular-nums disabled:opacity-50"
+              aria-label="Staff passcode"
+            />
+            <Button type="submit" disabled={isLoggingIn} className="h-11">
+              {isLoggingIn ? 'Signing in...' : 'Unlock terminal'}
+            </Button>
           </form>
-        </motion.div>
+        </div>
       </div>
     );
   }
@@ -347,323 +534,374 @@ export default function AdminDashboard() {
     const isRail = isSidebarCollapsed && !isMobileSidebarOpen;
     return (
       <button
+        type="button"
         onClick={() => { setActiveTab(id); setIsMobileSidebarOpen(false); }}
-        className={`w-full flex ${isRail ? 'flex-col items-center justify-center py-3.5 px-1' : 'items-center gap-3.5 px-4 py-3.5'} rounded-2xl font-black transition-all ${
-          activeTab === id 
-            ? 'bg-primary text-white shadow-md' 
+        className={`w-full flex ${isRail ? 'flex-col items-center justify-center py-2.5 px-1' : 'items-center gap-3 px-3 h-9'} rounded-lg text-sm font-medium transition-colors duration-150 ${
+          activeTab === id
+            ? 'bg-primary text-white'
             : 'text-text-muted hover:bg-secondary hover:text-text-main'
         }`}
         title={id}
       >
         <Icon />
-        <span className={`${isRail ? 'text-[10px] uppercase tracking-wider mt-1.5' : 'text-sm font-bold tracking-wide'}`}>{id}</span>
+        <span className={isRail ? 'text-[10px] mt-1' : 'truncate'}>{id}</span>
       </button>
     );
   };
 
   return (
-    <div className="min-h-screen bg-background flex text-text-main overflow-hidden">
-      {/* Mobile Drawer Overlay (< 768px) */}
+    <div className="min-h-screen bg-background flex flex-col md:flex-row relative">
+      {/* Mobile Sidebar Backdrop */}
       <AnimatePresence>
         {isMobileSidebarOpen && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden" onClick={() => setIsMobileSidebarOpen(false)} />
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsMobileSidebarOpen(false)}
+            className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          />
         )}
       </AnimatePresence>
 
-      {/* Sidebar Navigation (Persistent Rail on Tablets 768px+, Collapsible) */}
-      <motion.aside
-        animate={{ width: isSidebarCollapsed && !isMobileSidebarOpen ? 84 : 240 }}
-        className={`fixed md:sticky top-0 h-screen bg-surface border-r border-border/50 z-50 flex flex-col transition-transform duration-300 ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
-      >
-        <div className="h-20 flex items-center justify-between px-5 border-b border-border/50 shrink-0">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-black shadow-md shrink-0">
-              ☕
-            </div>
-            {(!isSidebarCollapsed || isMobileSidebarOpen) && (
-              <div className="truncate">
-                <span className="font-black text-base tracking-tight block leading-tight">Luna Cafe</span>
-                <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Kitchen POS</span>
+      {/* Sidebar */}
+      <aside className={`fixed md:sticky top-0 left-0 z-50 h-screen bg-surface border-r border-border flex flex-col justify-between transition-[width,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isMobileSidebarOpen ? 'translate-x-0 w-60' : '-translate-x-full md:translate-x-0'
+      } ${isSidebarCollapsed ? 'md:w-20' : 'md:w-60'}`}>
+        <div className="p-4 flex flex-col gap-6">
+          <div className={`flex items-center ${isSidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-secondary border border-border text-primary flex items-center justify-center shrink-0">
+                <Icons.Cup />
               </div>
-            )}
+              {(!isSidebarCollapsed || isMobileSidebarOpen) && (
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-text-main leading-tight">Luna Cafe</h2>
+                  <p className="text-xs text-text-muted">Jaipur POS</p>
+                </div>
+              )}
+            </div>
+            <button type="button" onClick={() => setIsMobileSidebarOpen(false)} className="md:hidden p-1.5 text-text-muted hover:text-text-main" aria-label="Close navigation">
+              <Icons.X />
+            </button>
           </div>
-          {isMobileSidebarOpen && (
-            <button onClick={() => setIsMobileSidebarOpen(false)} className="md:hidden p-2 text-text-muted hover:text-text-main transition-colors"><Icons.X /></button>
-          )}
+
+          <nav className="space-y-1">
+            <NavItem id="Orders" icon={Icons.Orders} />
+            <NavItem id="Inventory" icon={Icons.Inventory} />
+            <NavItem id="Sales" icon={Icons.Analytics} />
+            <NavItem id="Table QRs" icon={Icons.QR} />
+          </nav>
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-2 overflow-y-auto scrollbar-hide">
-          <NavItem id="Orders" icon={Icons.Orders} />
-          <NavItem id="Inventory" icon={Icons.Inventory} />
-          <NavItem id="Sales" icon={Icons.Analytics} />
-        </nav>
-
-        <div className="p-3 border-t border-border/50 shrink-0">
-          <button 
-            onClick={() => setIsLoggedIn(false)} 
-            className={`w-full flex ${isSidebarCollapsed && !isMobileSidebarOpen ? 'flex-col items-center justify-center py-3 px-1' : 'items-center gap-3.5 px-4 py-3'} rounded-2xl font-bold text-text-muted hover:bg-red-500/10 hover:text-red-500 transition-all`}
-            title="Logout"
+        <div className="p-4 border-t border-border">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`w-full flex ${isSidebarCollapsed && !isMobileSidebarOpen ? 'flex-col items-center justify-center py-2' : 'items-center gap-3 px-3 h-9'} rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors`}
           >
             <Icons.Logout />
-            {(!isSidebarCollapsed || isMobileSidebarOpen) ? (
-              <span className="text-sm font-bold">Logout</span>
-            ) : (
-              <span className="text-[10px] uppercase font-bold tracking-wider mt-1">Exit</span>
-            )}
+            <span className={isSidebarCollapsed && !isMobileSidebarOpen ? 'text-[10px] mt-1' : ''}>Lock POS</span>
           </button>
         </div>
-      </motion.aside>
+      </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        {/* Top Header - Optimized for Kitchen Tablet Stands */}
-        <header className="h-20 bg-background/90 backdrop-blur-md border-b border-border/50 flex items-center justify-between px-4 sm:px-6 md:px-8 shrink-0 z-30">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button onClick={() => setIsMobileSidebarOpen(true)} className="md:hidden p-2.5 rounded-xl bg-surface border border-border/50 text-text-muted hover:text-text-main" aria-label="Open navigation"><Icons.Menu /></button>
-            <button onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} className="hidden md:flex p-2.5 rounded-xl bg-surface border border-border/50 text-text-muted hover:text-text-main transition-colors" aria-label="Toggle rail"><Icons.Menu /></button>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black text-primary uppercase tracking-widest">Luna Cafe POS</span>
-                <span className="text-text-muted/40 hidden sm:inline">•</span>
-                <span className="text-xs font-semibold text-text-muted hidden sm:inline">Tablet Terminal</span>
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-border px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button type="button" onClick={() => setIsMobileSidebarOpen(true)} className="md:hidden p-2 rounded-lg bg-secondary border border-border text-text-main shrink-0" aria-label="Open menu">
+              <Icons.Menu />
+            </button>
+            <button type="button" onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} className="hidden md:flex p-2 rounded-lg bg-secondary border border-border text-text-muted hover:text-text-main shrink-0" title="Toggle sidebar" aria-label="Toggle sidebar">
+              <Icons.Menu />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs text-text-muted whitespace-nowrap">
+                <span className="text-primary font-medium">Luna Cafe</span>
+                <span>·</span>
+                <span>POS terminal</span>
               </div>
-              <h1 className="text-lg sm:text-2xl font-black tracking-tight">{activeTab}</h1>
+              <h1 className="text-lg font-medium text-text-main leading-tight truncate">{activeTab}</h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-4">
-            {/* Audio Alert Toggle */}
-            <button 
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
               onClick={() => {
-                const next = !soundEnabled;
-                setSoundEnabled(next);
-                if (next) playKitchenChime();
-                showToast({ type: 'info', message: next ? 'Kitchen chime enabled' : 'Kitchen chime muted' });
+                setSoundEnabled(!soundEnabled);
+                if (!soundEnabled) playKitchenChime();
               }}
-              className={`h-11 px-3 sm:px-4 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all ${
-                soundEnabled 
-                  ? 'bg-secondary text-text-main border-border/60 hover:bg-secondary/80' 
-                  : 'bg-red-500/10 text-red-500 border-red-500/25'
+              className={`h-9 px-3 rounded-lg border text-xs font-medium flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                soundEnabled
+                  ? 'bg-secondary border-border text-text-main'
+                  : 'bg-surface border-border text-text-muted'
               }`}
-              title="Kitchen Order Audio Chime"
+              title="Toggle kitchen order bell"
             >
-              <span className="text-sm">{soundEnabled ? '🔔' : '🔕'}</span>
-              <span className="hidden sm:inline font-black uppercase tracking-wider">{soundEnabled ? 'Chime ON' : 'Mute'}</span>
+              <Icons.Bell />
+              <span>{soundEnabled ? 'Chime on' : 'Chime off'}</span>
             </button>
 
-            {/* Live Sync Indicator */}
-            <div className="hidden sm:flex items-center gap-2 bg-secondary px-3.5 py-2.5 rounded-xl border border-border/50">
-              <span className="w-2 h-2 rounded-full animate-pulse bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Live Sync</span>
+            <div className="h-9 px-3 rounded-lg bg-secondary border border-border hidden sm:flex items-center gap-2 text-xs font-medium text-text-muted whitespace-nowrap shrink-0">
+              <span className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
+              <span>Live sync</span>
             </div>
 
-            {/* Tactile Kitchen Status Button (48px Touch Target) */}
-            <button 
+            <button
+              type="button"
               onClick={() => handleUpdateKitchenStatus(kitchenStatus === "Normal" ? "Busy" : "Normal")}
-              className={`h-11 md:h-12 px-4 sm:px-5 rounded-xl text-xs md:text-sm font-black uppercase tracking-wider transition-all border flex items-center gap-2 active:scale-95 ${
-                kitchenStatus === "Normal" 
-                  ? "bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/25" 
-                  : "bg-primary text-white border-primary shadow-lg animate-pulse"
+              className={`h-9 px-3 rounded-lg text-xs font-medium border flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                kitchenStatus === "Normal"
+                  ? "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/25 hover:bg-green-500/15"
+                  : "bg-red-600 text-white border-red-600"
               }`}
             >
-              <span className={`w-2.5 h-2.5 rounded-full ${kitchenStatus === "Normal" ? "bg-green-500" : "bg-white"}`} />
-              <span>{kitchenStatus === "Normal" ? "Kitchen: Normal" : "Kitchen: BUSY ⚡"}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${kitchenStatus === "Normal" ? "bg-green-500" : "bg-white"}`} />
+              <span>{kitchenStatus === "Normal" ? "Kitchen: Normal" : "Kitchen: Busy"}</span>
             </button>
           </div>
         </header>
 
-        {/* Scrollable Main View */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
+        {/* Main Workspace */}
+        <main className="p-4 md:p-6 flex-1">
           <div className="max-w-7xl mx-auto">
-            
-            {/* ─── ORDERS TAB (Tablet Kitchen Display) ─── */}
+            {/* ORDERS TAB */}
             {activeTab === "Orders" && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 md:space-y-8">
-                {/* Metrics */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
-                  {[
-                    { label: "Active Orders", value: orders.filter(o => o.status !== "Completed").length, icon: "🔥", color: "text-primary" },
-                    { label: "Revenue", value: `₹${totalRevenue.toFixed(0)}`, icon: "💰", color: "text-green-500" },
-                    { label: "Pending Prep", value: pendingCount, icon: "⏳", color: "text-amber-500" },
-                    { label: "Ready Pickup", value: readyCount, icon: "🎉", color: "text-blue-500" }
-                  ].map((m, i) => (
-                    <div key={i} className="bg-surface p-4 sm:p-5 md:p-6 rounded-3xl border border-border/40 shadow-xs flex flex-col justify-between">
-                      <div className="flex justify-between items-start mb-2 sm:mb-4">
-                        <span className="text-xl sm:text-2xl">{m.icon}</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted bg-secondary px-2 py-0.5 rounded-md">Realtime</span>
-                      </div>
-                      <div>
-                        <p className="text-[11px] sm:text-xs font-bold text-text-muted uppercase tracking-wider mb-0.5">{m.label}</p>
-                        <h3 className={`text-2xl sm:text-3xl font-black tracking-tight ${m.color}`}>{m.value}</h3>
-                      </div>
-                    </div>
-                  ))}
+              <div className="space-y-5">
+                {/* Summary Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                  <div className="bg-surface border border-border p-4 rounded-2xl shadow-soft">
+                    <span className="text-xs text-text-muted">Pending</span>
+                    <p className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{pendingCount}</p>
+                  </div>
+                  <div className="bg-surface border border-border p-4 rounded-2xl shadow-soft">
+                    <span className="text-xs text-text-muted">Preparing</span>
+                    <p className="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{preparingCount}</p>
+                  </div>
+                  <div className="bg-surface border border-border p-4 rounded-2xl shadow-soft">
+                    <span className="text-xs text-text-muted">Ready for pickup</span>
+                    <p className="text-2xl font-semibold text-green-600 dark:text-green-400 mt-1 tabular-nums">{readyCount}</p>
+                  </div>
+                  <div className="bg-surface border border-border p-4 rounded-2xl shadow-soft">
+                    <span className="text-xs text-text-muted">Total sales</span>
+                    <p className="text-2xl font-semibold text-text-main mt-1 tabular-nums">₹{totalRevenue.toFixed(2)}</p>
+                  </div>
                 </div>
 
-                {/* Toolbar with Count Badges */}
-                <div className="flex flex-col md:flex-row justify-between gap-3 bg-surface p-3.5 sm:p-4 rounded-2xl md:rounded-3xl border border-border/40 shadow-xs">
-                  <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide py-1">
+                {/* Filter & Search Bar */}
+                <div className="flex flex-col lg:flex-row justify-between gap-3 items-stretch lg:items-center bg-surface p-3 rounded-2xl border border-border shadow-soft">
+                  <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
                     {[
                       { id: "All", count: orders.length },
                       { id: "Pending", count: pendingCount },
                       { id: "Preparing", count: preparingCount },
                       { id: "Ready", count: readyCount },
-                      { id: "Completed", count: completedCount }
-                    ].map(tab => (
-                      <button 
-                        key={tab.id} 
+                      { id: "Completed", count: completedCount },
+                      { id: "Cancelled", count: cancelledCount }
+                    ].map((tab) => (
+                      <button
+                        type="button"
+                        key={tab.id}
                         onClick={() => setFilter(tab.id)}
-                        className={`h-10 px-3.5 sm:px-4 rounded-xl text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap flex items-center gap-1.5 active:scale-95 ${
-                          filter === tab.id 
-                            ? 'bg-primary text-white border-primary shadow-sm' 
-                            : 'bg-secondary/40 text-text-muted border-border/30 hover:bg-secondary'
+                        className={`h-8 px-3 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors flex items-center gap-1.5 shrink-0 ${
+                          filter === tab.id ? 'bg-primary text-white border-primary' : 'bg-surface hover:bg-secondary text-text-muted border-border'
                         }`}
                       >
                         <span>{tab.id}</span>
-                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                          filter === tab.id ? 'bg-white/20 text-white' : 'bg-surface text-text-muted'
+                        <span className={`text-[11px] px-1.5 py-0.5 rounded tabular-nums ${
+                          filter === tab.id ? 'bg-white/20 text-white' : 'bg-secondary text-text-muted'
                         }`}>
                           {tab.count}
                         </span>
                       </button>
                     ))}
                   </div>
-                  <div className="relative w-full md:w-64 shrink-0">
-                    <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-text-muted"><Icons.Search /></div>
-                    <input 
-                      type="text" 
-                      placeholder="Search Order / Table..." 
+                  <div className="relative w-full lg:w-auto lg:min-w-[240px] lg:max-w-[260px] shrink-0">
+                    <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-text-muted"><Icons.Search /></div>
+                    <input
+                      type="text"
+                      placeholder="Search orders"
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
-                      className="w-full bg-secondary/50 border border-border/50 rounded-xl h-10 pl-10 pr-4 text-xs sm:text-sm font-bold focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      className="w-full bg-secondary border border-border rounded-lg h-9 pl-9 pr-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                 </div>
 
-                {/* Loading State */}
+                {/* Orders Grid */}
                 {loadingOrders ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
-                    {[1,2,3,4,5,6].map(i => <div key={i} className="h-64 bg-surface rounded-3xl animate-pulse border border-border/20" />)}
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-56 bg-surface rounded-2xl border border-border" />)}
                   </div>
                 ) : paginatedOrders.length === 0 ? (
-                  /* Empty State */
-                  <div className="bg-surface border border-border/50 border-dashed rounded-3xl py-20 flex flex-col items-center justify-center text-center p-6">
-                    <span className="text-5xl mb-4 opacity-40">🧾</span>
-                    <h3 className="text-lg font-bold mb-1">No Orders Found</h3>
-                    <p className="text-text-muted text-xs max-w-sm">No orders matching your active filter ({filter}) or search term.</p>
+                  <div className="bg-surface border border-border rounded-2xl py-16 flex flex-col items-center justify-center text-center p-6">
+                    <div className="w-10 h-10 rounded-lg bg-secondary border border-border text-text-muted flex items-center justify-center mb-3">
+                      <Icons.Orders />
+                    </div>
+                    <h3 className="text-base font-medium text-text-main mb-1">No matching orders</h3>
+                    <p className="text-text-muted text-sm max-w-sm">No incoming orders match the selected filter or search term</p>
                   </div>
                 ) : (
-                  /* Order Grid (2-column on Tablet portrait, 3-column on landscape) */
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
                       {paginatedOrders.map((order) => (
-                        <motion.div layout key={order.id} className="bg-surface border border-border/50 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-primary/30 flex flex-col justify-between relative overflow-hidden group/card">
+                        <div key={order.id} className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-soft flex flex-col justify-between gap-4">
                           <div>
-                            <div className="flex justify-between items-start mb-4">
-                              <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="text-[11px] font-black text-text-muted uppercase tracking-wider">#{order.id.slice(-4)}</span>
-                                  <span className="text-text-muted/40">•</span>
-                                  <span className="text-[11px] font-bold text-text-muted">{order.time}</span>
+                            <div className="flex justify-between items-start gap-2 mb-3">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 text-xs text-text-muted tabular-nums whitespace-nowrap mb-1">
+                                  <span>#{order.id.slice(-5)}</span>
+                                  <span>·</span>
+                                  <span>{order.time}</span>
                                 </div>
-                                <h4 className="text-2xl font-black tracking-tight text-text-main">
-                                  Table <span className="text-primary italic">{order.table_number}</span>
+                                <h4 className="text-xl font-medium text-text-main tabular-nums">
+                                  Table <span className="text-primary">{order.table_number}</span>
                                 </h4>
+                                {order.customer_name && order.customer_name !== 'Guest' && (
+                                  <p className="text-xs text-text-muted mt-1 flex items-center gap-1.5 min-w-0">
+                                    <Icons.User />
+                                    <span className="truncate">
+                                      {order.customer_name}{order.customer_phone ? ` · ${order.customer_phone}` : ''}
+                                    </span>
+                                  </p>
+                                )}
                               </div>
-                              <span className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border ${getStatusColor(order.status)}`}>
+                              <span className={`px-2.5 py-0.5 rounded-md text-xs font-medium border shrink-0 whitespace-nowrap ${getStatusColor(order.status)}`}>
                                 {order.status}
                               </span>
                             </div>
-                            
-                            <div className="space-y-2 mb-4 bg-secondary/30 rounded-2xl p-3.5 border border-border/30 max-h-48 overflow-y-auto">
+
+                            {/* Items List */}
+                            <div className="space-y-2 mb-3 bg-secondary/60 rounded-xl p-3 border border-border max-h-44 overflow-y-auto">
                               {order.items.map((item, i) => (
-                                <div key={i} className="flex justify-between items-center text-xs sm:text-sm">
-                                  <span className="font-semibold text-text-main flex items-center gap-2">
-                                    <span className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center font-black text-xs shrink-0">{item.quantity}x</span>
-                                    <span className="truncate max-w-[180px] sm:max-w-none">{item.name}</span>
+                                <div key={i} className="flex justify-between items-center gap-3 text-sm">
+                                  <span className="text-text-main flex items-center gap-2 min-w-0 flex-1">
+                                    <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium text-xs tabular-nums shrink-0">{item.quantity}x</span>
+                                    <span className="truncate">{item.name}</span>
                                   </span>
-                                  <span className="font-bold text-text-muted text-[11px] italic shrink-0">₹{(item.price * item.quantity).toFixed(0)}</span>
+                                  <span className="text-text-muted text-xs tabular-nums shrink-0">₹{(item.price * item.quantity).toFixed(2)}</span>
                                 </div>
                               ))}
                             </div>
 
-                            <div className="flex justify-between items-center mb-4 px-1">
-                              <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider">Total</span>
-                              <span className="text-lg font-black text-text-main italic">{order.total}</span>
+                            <div className="flex justify-between items-center text-xs px-0.5">
+                              <div>
+                                <span className="text-text-muted mr-1.5">Payment:</span>
+                                <span className={`font-medium ${order.payment_status === 'Paid' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                                  {order.payment_method} ({order.payment_status || 'Pending'})
+                                </span>
+                              </div>
+                              <span className="text-base font-semibold text-text-main tabular-nums">{order.total}</span>
                             </div>
                           </div>
-                          
-                          {/* Tactile 48px Kitchen Action Button */}
-                          <div className="pt-3 border-t border-border/40">
+
+                          {/* Actions Bar */}
+                          <div className="pt-3 border-t border-border flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handlePrintKOT(order)}
+                              className="h-9 px-3 rounded-lg bg-secondary hover:bg-secondary/80 text-text-main border border-border text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors"
+                              title="Print Thermal Slip (KOT)"
+                            >
+                              <Icons.Print />
+                              <span>KOT</span>
+                            </button>
+
+                            {order.payment_method === 'Cash' && order.payment_status === 'Pending' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdatePayment(order.id, 'Paid')}
+                                className="h-9 px-3 rounded-lg bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/25 hover:bg-green-500/15 text-xs font-medium shrink-0 transition-colors"
+                                title="Mark cash collected"
+                              >
+                                Mark paid
+                              </button>
+                            )}
+
+                            {(order.status === "Pending" || order.status === "Preparing") && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateStatus(order.id, "Cancelled")}
+                                className="h-9 px-3 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/25 hover:bg-red-500/15 text-xs font-medium shrink-0 transition-colors"
+                                title="Cancel this order"
+                              >
+                                Cancel
+                              </button>
+                            )}
                             {order.status === "Pending" && (
-                              <Button onClick={() => handleUpdateStatus(order.id, "Preparing")} className="w-full h-12 text-sm font-black rounded-xl shadow-md !bg-amber-500 !text-white hover:brightness-110 flex items-center justify-center gap-2 active:scale-98">
-                                <span>👨‍🍳</span>
-                                <span>Start Prep</span>
+                              <Button onClick={() => handleUpdateStatus(order.id, "Preparing")} className="flex-1 min-w-[110px] h-9 py-0 text-xs font-medium !bg-amber-600 hover:!bg-amber-700 !text-white">
+                                Start prep
                               </Button>
                             )}
                             {order.status === "Preparing" && (
-                              <Button onClick={() => handleUpdateStatus(order.id, "Ready")} className="w-full h-12 text-sm font-black rounded-xl shadow-md !bg-green-600 !text-white hover:brightness-110 border-transparent flex items-center justify-center gap-2 active:scale-98">
-                                <span>🛎️</span>
-                                <span>Mark Ready for Pickup</span>
+                              <Button onClick={() => handleUpdateStatus(order.id, "Ready")} className="flex-1 min-w-[110px] h-9 py-0 text-xs font-medium !bg-green-600 hover:!bg-green-700 !text-white">
+                                Mark ready
                               </Button>
                             )}
                             {order.status === "Ready" && (
-                              <Button onClick={() => handleUpdateStatus(order.id, "Completed")} className="w-full h-12 text-sm font-black rounded-xl !bg-text-main !text-background hover:brightness-110 flex items-center justify-center gap-2 active:scale-98">
-                                <span>✅</span>
-                                <span>Complete Order</span>
+                              <Button onClick={() => handleUpdateStatus(order.id, "Completed")} className="flex-1 min-w-[110px] h-9 py-0 text-xs font-medium !bg-text-main !text-background hover:opacity-90">
+                                Complete
                               </Button>
                             )}
                             {order.status === "Completed" && (
-                              <div className="w-full text-center py-3 text-xs font-black text-text-muted uppercase tracking-wider bg-secondary/40 rounded-xl">
-                                ✓ Order Fulfilled
+                              <div className="flex-1 text-center py-2 text-xs font-medium text-text-muted bg-secondary rounded-lg">
+                                Done
+                              </div>
+                            )}
+                            {order.status === "Cancelled" && (
+                              <div className="flex-1 text-center py-2 text-xs font-medium text-red-600 dark:text-red-400 bg-red-500/10 rounded-lg">
+                                Cancelled
                               </div>
                             )}
                           </div>
-                        </motion.div>
+                        </div>
                       ))}
                     </div>
 
-                    {/* Pagination */}
                     {totalOrderPages > 1 && (
                       <div className="flex justify-center items-center gap-4 mt-6">
-                        <button onClick={() => setOrderPage(p => Math.max(1, p - 1))} disabled={orderPage === 1} className="p-2 rounded-xl bg-surface border border-border/50 disabled:opacity-50 hover:bg-secondary transition-colors" aria-label="Previous Page"><Icons.ChevronLeft /></button>
-                        <span className="text-xs font-bold text-text-muted">Page <span className="text-text-main">{orderPage}</span> of {totalOrderPages}</span>
-                        <button onClick={() => setOrderPage(p => Math.min(totalOrderPages, p + 1))} disabled={orderPage === totalOrderPages} className="p-2 rounded-xl bg-surface border border-border/50 disabled:opacity-50 hover:bg-secondary transition-colors" aria-label="Next Page"><Icons.ChevronRight /></button>
+                        <button type="button" onClick={() => setOrderPage(p => Math.max(1, p - 1))} disabled={orderPage === 1} className="p-2 rounded-lg bg-surface border border-border disabled:opacity-40 hover:bg-secondary transition-colors" aria-label="Previous Page"><Icons.ChevronLeft /></button>
+                        <span className="text-xs text-text-muted tabular-nums">Page <span className="text-text-main font-medium">{orderPage}</span> of {totalOrderPages}</span>
+                        <button type="button" onClick={() => setOrderPage(p => Math.min(totalOrderPages, p + 1))} disabled={orderPage === totalOrderPages} className="p-2 rounded-lg bg-surface border border-border disabled:opacity-40 hover:bg-secondary transition-colors" aria-label="Next Page"><Icons.ChevronRight /></button>
                       </div>
                     )}
                   </>
                 )}
-              </motion.div>
+              </div>
             )}
 
-            {/* ─── INVENTORY TAB (Tablet Food Management) ─── */}
+            {/* INVENTORY TAB */}
             {activeTab === "Inventory" && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-                {/* Search & Actions Bar */}
-                <div className="flex flex-col md:flex-row justify-between gap-3 items-center bg-surface p-3.5 sm:p-4 rounded-2xl md:rounded-3xl border border-border/40 shadow-xs">
-                  <div className="relative w-full md:w-80">
-                    <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-text-muted"><Icons.Search /></div>
-                    <input 
-                      type="text" 
-                      placeholder="Search Luna Cafe menu..." 
+              <div className="space-y-4">
+                <div className="flex flex-col md:flex-row justify-between gap-3 items-stretch md:items-center bg-surface p-4 rounded-2xl border border-border shadow-soft">
+                  <div className="relative w-full md:w-72">
+                    <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-text-muted"><Icons.Search /></div>
+                    <input
+                      type="text"
+                      placeholder="Search menu items"
                       value={inventorySearch}
                       onChange={(e) => setInventorySearch(e.target.value)}
-                      className="w-full bg-secondary/50 border border-border/50 rounded-xl h-11 pl-10 pr-4 text-xs sm:text-sm font-bold focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                      className="w-full bg-secondary border border-border rounded-lg h-10 pl-9 pr-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
-                  <Button onClick={() => setIsMenuModalOpen(true)} className="w-full md:w-auto h-11 px-6 rounded-xl font-black text-xs uppercase tracking-wider">+ Add New Item</Button>
+                  <Button onClick={() => setIsMenuModalOpen(true)} className="w-full md:w-auto h-10 px-5 text-xs font-medium">
+                    Add new item
+                  </Button>
                 </div>
 
-                {/* Quick Category Filter Pills for Tablet Staff */}
-                <div className="flex gap-2 overflow-x-auto scrollbar-hide py-1">
+                <div className="flex flex-wrap gap-1.5 py-1">
                   {['All', ...Array.from(new Set(menuItems.map(i => i.category).filter(Boolean)))].map(cat => (
                     <button
+                      type="button"
                       key={cat}
                       onClick={() => setInventoryCategory(cat)}
-                      className={`h-9 px-3.5 rounded-xl text-xs font-bold uppercase tracking-wider border whitespace-nowrap transition-all active:scale-95 ${
+                      className={`h-8 px-3 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors ${
                         inventoryCategory === cat
-                          ? 'bg-primary text-white border-primary shadow-xs'
-                          : 'bg-surface hover:bg-secondary text-text-muted border-border/50'
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-surface hover:bg-secondary text-text-muted border-border'
                       }`}
                     >
                       {cat}
@@ -671,56 +909,60 @@ export default function AdminDashboard() {
                   ))}
                 </div>
 
-                {/* Table View */}
-                <div className="bg-surface rounded-3xl border border-border/40 overflow-hidden shadow-xs">
+                <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-soft">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left whitespace-nowrap">
                       <thead>
-                        <tr className="bg-secondary/30 border-b border-border/40">
-                          <th className="px-6 py-4 text-xs font-bold text-text-muted uppercase tracking-wider">Item Details</th>
-                          <th className="px-6 py-4 text-xs font-bold text-text-muted uppercase tracking-wider">Availability</th>
-                          <th className="px-6 py-4 text-xs font-bold text-text-muted uppercase tracking-wider">Price</th>
-                          <th className="px-6 py-4 text-xs font-bold text-text-muted uppercase tracking-wider text-right">Actions</th>
+                        <tr className="bg-secondary/50 border-b border-border">
+                          <th className="px-5 py-3 text-xs font-medium text-text-muted">Dish</th>
+                          <th className="px-5 py-3 text-xs font-medium text-text-muted">Availability</th>
+                          <th className="px-5 py-3 text-xs font-medium text-text-muted">Price</th>
+                          <th className="px-5 py-3 text-xs font-medium text-text-muted text-right">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border/20">
+                      <tbody className="divide-y divide-border">
                         {loadingMenu ? (
-                          [1,2,3,4,5].map(i => (
-                            <tr key={i}><td colSpan="4" className="p-4"><div className="h-12 bg-secondary/50 animate-pulse rounded-xl w-full" /></td></tr>
+                          [1, 2, 3, 4, 5].map(i => (
+                            <tr key={i}><td colSpan="4" className="p-4"><div className="h-10 bg-secondary rounded-lg w-full" /></td></tr>
                           ))
                         ) : paginatedInventory.length === 0 ? (
-                          <tr><td colSpan="4" className="p-12 text-center text-text-muted font-bold"><span className="text-4xl block mb-3 opacity-30">🍽️</span>No inventory items match filter.</td></tr>
+                          <tr><td colSpan="4" className="p-12 text-center text-text-muted text-sm">No inventory items match the selected filter</td></tr>
                         ) : (
                           paginatedInventory.map((item) => (
-                            <tr key={item.id} className="hover:bg-secondary/20 transition-colors group">
-                              <td className="px-6 py-3.5">
-                                <div className="flex items-center gap-3.5">
-                                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-secondary relative border border-border/50 shrink-0">
-                                    {item.image_url ? <Image src={item.image_url} alt={item.name} fill className="object-cover" sizes="48px" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold uppercase opacity-50">No Img</div>}
+                            <tr key={item.id} className="hover:bg-secondary/30 transition-colors">
+                              <td className="px-5 py-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-11 h-11 rounded-lg overflow-hidden bg-secondary relative border border-border shrink-0">
+                                    {item.image_url ? <Image src={resolveImageUrl(item.image_url)} alt={item.name} fill className="object-cover" sizes="44px" /> : <div className="w-full h-full flex items-center justify-center text-[10px] text-text-muted">None</div>}
                                   </div>
                                   <div>
-                                    <p className="font-bold text-text-main text-sm">{item.name}</p>
-                                    <p className="text-[11px] text-text-muted uppercase tracking-wider mt-0.5">{item.category}</p>
+                                    <p className="font-medium text-text-main text-sm">{item.name}</p>
+                                    <p className="text-xs text-text-muted mt-0.5">{item.category}</p>
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-6 py-3.5">
-                                <button 
-                                  onClick={() => toggleStock(item)} 
-                                  className={`h-10 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all flex items-center gap-2 active:scale-95 ${item.in_stock ? "bg-green-500/10 text-green-600 border-green-500/25 hover:bg-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/25 hover:bg-red-500/20"}`}
+                              <td className="px-5 py-3">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleStock(item)}
+                                  className={`h-8 px-3 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 ${
+                                    item.in_stock
+                                      ? "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/25 hover:bg-green-500/15"
+                                      : "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25 hover:bg-red-500/15"
+                                  }`}
                                 >
-                                  <span className={`w-2 h-2 rounded-full ${item.in_stock ? "bg-green-500" : "bg-red-500"}`} />
-                                  <span>{item.in_stock ? "In Stock" : "Out of Stock"}</span>
+                                  <span className={`w-1.5 h-1.5 rounded-full ${item.in_stock ? "bg-green-500" : "bg-red-500"}`} />
+                                  <span>{item.in_stock ? "In stock" : "Out of stock"}</span>
                                 </button>
                               </td>
-                              <td className="px-6 py-3.5 font-black text-sm">₹{item.price.toFixed(2)}</td>
-                              <td className="px-6 py-3.5">
+                              <td className="px-5 py-3 font-medium text-sm tabular-nums">₹{item.price.toFixed(2)}</td>
+                              <td className="px-5 py-3">
                                 <div className="flex items-center justify-end gap-2">
-                                  <button onClick={() => setEditingItem(item)} className="p-2.5 rounded-xl bg-secondary hover:bg-text-main hover:text-background text-text-muted transition-all border border-border/50 active:scale-95" title="Edit Item">
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                  <button type="button" onClick={() => setEditingItem(item)} className="p-2 rounded-lg bg-secondary hover:bg-text-main hover:text-background text-text-muted transition-colors border border-border" title="Edit item">
+                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                   </button>
-                                  <button onClick={() => setDeleteConfirm(item)} className="p-2.5 rounded-xl bg-secondary hover:bg-red-500/10 text-text-muted hover:text-red-500 transition-all border border-border/50 hover:border-red-500/20 active:scale-95" title="Delete Item">
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                  <button type="button" onClick={() => setDeleteConfirm(item)} className="p-2 rounded-lg bg-secondary hover:bg-red-500/10 text-text-muted hover:text-red-600 dark:hover:text-red-400 transition-colors border border-border" title="Delete item">
+                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                   </button>
                                 </div>
                               </td>
@@ -730,83 +972,149 @@ export default function AdminDashboard() {
                       </tbody>
                     </table>
                   </div>
-                  {/* Inventory Pagination */}
                   {totalInventoryPages > 1 && (
-                    <div className="flex justify-between items-center px-6 py-3.5 border-t border-border/20 bg-secondary/10">
-                      <span className="text-xs font-bold text-text-muted">Showing {paginatedInventory.length} of {filteredInventory.length} items</span>
+                    <div className="flex justify-between items-center px-5 py-3 border-t border-border bg-secondary/20">
+                      <span className="text-xs text-text-muted tabular-nums">Showing {paginatedInventory.length} of {filteredInventory.length} items</span>
                       <div className="flex gap-2">
-                        <button onClick={() => setInventoryPage(p => Math.max(1, p - 1))} disabled={inventoryPage === 1} className="p-1.5 rounded-lg bg-surface border border-border/50 disabled:opacity-50 hover:bg-secondary"><Icons.ChevronLeft /></button>
-                        <button onClick={() => setInventoryPage(p => Math.min(totalInventoryPages, p + 1))} disabled={inventoryPage === totalInventoryPages} className="p-1.5 rounded-lg bg-surface border border-border/50 disabled:opacity-50 hover:bg-secondary"><Icons.ChevronRight /></button>
+                        <button type="button" onClick={() => setInventoryPage(p => Math.max(1, p - 1))} disabled={inventoryPage === 1} className="p-1.5 rounded-lg bg-surface border border-border disabled:opacity-40 hover:bg-secondary"><Icons.ChevronLeft /></button>
+                        <button type="button" onClick={() => setInventoryPage(p => Math.min(totalInventoryPages, p + 1))} disabled={inventoryPage === totalInventoryPages} className="p-1.5 rounded-lg bg-surface border border-border disabled:opacity-40 hover:bg-secondary"><Icons.ChevronRight /></button>
                       </div>
                     </div>
                   )}
                 </div>
-              </motion.div>
+              </div>
             )}
 
-            {/* ─── SALES TAB (Tablet Analytics) ─── */}
+            {/* SALES TAB */}
             {activeTab === "Sales" && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="pb-10">
-                <AdminAnalytics totalRevenue={totalRevenue} orders={orders} menuItems={menuItems} pendingCount={pendingCount} peakHoursData={peakHoursData} topItems={topItems} categoryData={categoryData} COLORS={COLORS} />
-              </motion.div>
+              <div className="pb-10">
+                <AdminAnalytics totalRevenue={totalRevenue} orders={activeSalesOrders} menuItems={menuItems} pendingCount={pendingCount} peakHoursData={peakHoursData} topItems={topItems} categoryData={categoryData} />
+              </div>
             )}
 
+            {/* TABLE QRs TAB */}
+            {activeTab === "Table QRs" && (
+              <div className="space-y-6">
+                <div className="bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-soft flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                  <div>
+                    <h3 className="text-lg font-medium text-text-main">Table QR code stickers</h3>
+                    <p className="text-text-muted text-sm mt-1">
+                      Print stickers for Tables 1–10. Enter your public URL or cafe Wi-Fi IP so phones can connect.
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
+                    <label className="flex items-center gap-2 bg-secondary px-3 py-1.5 rounded-lg border border-border w-full sm:w-auto min-w-0">
+                      <span className="text-xs font-medium text-text-muted shrink-0">Website URL</span>
+                      <input
+                        type="url"
+                        value={qrBaseUrl}
+                        onChange={(e) => setQrBaseUrl(e.target.value)}
+                        placeholder="Defaults to current origin"
+                        aria-label="Website URL embedded in table QR codes"
+                        className="flex-1 sm:w-52 bg-surface px-2.5 text-xs rounded-md border border-border h-8 min-w-0"
+                      />
+                    </label>
+                    <Button
+                      onClick={handlePrintAllQRs}
+                      className="h-10 px-4 text-xs font-medium shrink-0 w-full sm:!w-auto"
+                    >
+                      <Icons.Print />
+                      <span>Print all stickers</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {Array.from({ length: tableCount }, (_, i) => i + 1).map((num) => {
+                    const targetUrl = getTableMenuUrl(num);
+                    const qrUrl = targetUrl
+                      ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(targetUrl)}`
+                      : '';
+                    return (
+                      <div key={num} className="bg-surface p-4 rounded-2xl border border-border shadow-soft flex flex-col items-center text-center">
+                        <span className="text-xs font-medium text-primary mb-1">Luna Cafe</span>
+                        <div className="w-28 h-28 bg-white p-2 rounded-lg border border-border my-2 flex items-center justify-center">
+                          {qrUrl ? (
+                            <img src={qrUrl} alt={`QR code for Table ${num}`} className="w-full h-full object-contain" />
+                          ) : (
+                            <span className="text-[11px] text-red-600">Enter a valid website URL</span>
+                          )}
+                        </div>
+                        <span className="px-3 py-1 rounded-md bg-text-main text-background font-medium text-xs tabular-nums my-1">
+                          Table {num}
+                        </span>
+                        <span className="text-xs text-text-muted mt-0.5">
+                          Scan to order
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </main>
       </div>
 
-      {/* ─── MODALS ─── */}
+      {/* Add / Edit Menu Item Modal */}
       <AnimatePresence>
-        {/* Add/Edit Modal (Large Touch Inputs) */}
         {(isMenuModalOpen || editingItem) && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4 overflow-y-auto">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-surface border border-border/50 p-6 sm:p-8 rounded-3xl shadow-xl w-full max-w-lg relative my-8">
-              <button onClick={() => { setIsMenuModalOpen(false); setEditingItem(null); }} className="absolute top-5 right-5 p-2 bg-secondary rounded-xl text-text-muted hover:text-text-main transition-all"><Icons.X /></button>
-              <div className="mb-6">
-                <h2 className="text-xl sm:text-2xl font-black">{isMenuModalOpen ? "Add New Cafe Item" : "Edit Item"}</h2>
-                <p className="text-text-muted text-xs sm:text-sm mt-1">Configure item details for Luna Cafe menu.</p>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4 overflow-y-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="bg-surface border border-border p-6 rounded-2xl shadow-lg w-full max-w-lg relative my-8"
+            >
+              <button type="button" onClick={() => { setIsMenuModalOpen(false); setEditingItem(null); }} className="absolute top-4 right-4 p-2 bg-secondary border border-border rounded-lg text-text-muted hover:text-text-main transition-colors"><Icons.X /></button>
+              <div className="mb-5">
+                <h2 className="text-xl font-medium text-text-main">{isMenuModalOpen ? "Add new item" : "Edit item"}</h2>
+                <p className="text-text-muted text-sm mt-1">Configure dish details for the Luna Cafe menu</p>
               </div>
               <form onSubmit={isMenuModalOpen ? handleAddMenuItem : handleEditMenuItem} className="flex flex-col gap-4">
                 <div>
-                  <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-1 block" htmlFor="food-name">Item Name</label>
-                  <input id="food-name" required type="text" placeholder="e.g. Luna Special Burger" value={isMenuModalOpen ? newMenuItem.name : editingItem.name} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, name: e.target.value }) : setEditingItem({ ...editingItem, name: e.target.value })} className="w-full bg-secondary border border-border/50 rounded-xl px-4 py-3 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-sm font-bold transition-all" />
+                  <label className="text-xs font-medium text-text-muted mb-1.5 block" htmlFor="food-name">Item name</label>
+                  <input id="food-name" required type="text" placeholder="Luna Special Burger" value={isMenuModalOpen ? newMenuItem.name : editingItem.name} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, name: e.target.value }) : setEditingItem({ ...editingItem, name: e.target.value })} className="w-full bg-secondary border border-border rounded-lg px-3.5 h-10 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-1 block" htmlFor="food-price">Price (₹)</label>
-                    <input id="food-price" required type="number" step="0.01" placeholder="0.00" value={isMenuModalOpen ? newMenuItem.price : editingItem.price} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, price: e.target.value }) : setEditingItem({ ...editingItem, price: e.target.value })} className="w-full bg-secondary border border-border/50 rounded-xl px-4 py-3 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-sm font-bold transition-all" />
+                    <label className="text-xs font-medium text-text-muted mb-1.5 block" htmlFor="food-price">Price (₹)</label>
+                    <input id="food-price" required type="number" step="0.01" placeholder="0.00" value={isMenuModalOpen ? newMenuItem.price : editingItem.price} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, price: e.target.value }) : setEditingItem({ ...editingItem, price: e.target.value })} className="w-full bg-secondary border border-border rounded-lg px-3.5 h-10 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm tabular-nums" />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-1 block" htmlFor="food-category">Category</label>
-                    <select id="food-category" value={isMenuModalOpen ? newMenuItem.category : editingItem.category} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, category: e.target.value }) : setEditingItem({ ...editingItem, category: e.target.value })} className="w-full bg-secondary border border-border/50 rounded-xl px-4 py-3 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-sm font-bold transition-all">
-                      {['Burgers', 'Pizza', 'Sandwiches', 'Momos', 'Rolls', 'Fries & Snacks', 'Chowmein & Maggi', 'Biryani & Rice', 'Hot Drinks', 'Cold Shakes', 'Beverages', 'Meals'].map(c => <option key={c} value={c}>{c}</option>)}
+                    <label className="text-xs font-medium text-text-muted mb-1.5 block" htmlFor="food-category">Category</label>
+                    <select id="food-category" value={isMenuModalOpen ? newMenuItem.category : editingItem.category} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, category: e.target.value }) : setEditingItem({ ...editingItem, category: e.target.value })} className="w-full bg-secondary border border-border rounded-lg px-3.5 h-10 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm">
+                      {['Burgers', 'Sandwiches', 'Pizza', 'Momos', 'Wraps & Rolls', 'Fries & Patties', 'Garlic Bread', 'Beverages', 'Chinese & Maggi', 'Main Course', 'Biryani & Meals'].map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                 </div>
                 {isMenuModalOpen && (
                   <div>
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider mb-1 block">Image Upload</label>
-                    <input type="file" accept="image/*" onChange={(e) => setNewMenuItem({ ...newMenuItem, image: e.target.files[0] })} className="w-full bg-secondary border border-dashed border-border/80 rounded-xl px-4 py-4 text-xs font-bold text-center text-text-muted cursor-pointer hover:border-primary/50 transition-all file:hidden" />
+                    <label className="text-xs font-medium text-text-muted mb-1.5 block">Dish photo</label>
+                    <input type="file" accept="image/*" onChange={(e) => setNewMenuItem({ ...newMenuItem, image: e.target.files[0] })} className="w-full bg-secondary border border-dashed border-border rounded-lg px-4 py-3 text-xs text-center text-text-muted cursor-pointer hover:border-primary transition-colors file:hidden" />
                   </div>
                 )}
-                <Button type="submit" disabled={isSubmitting} className="mt-3 h-13 py-3.5 rounded-xl font-black text-sm">{isSubmitting ? "Saving..." : "Save Item"}</Button>
+                <Button type="submit" disabled={isSubmitting} className="mt-2 h-11">{isSubmitting ? "Saving..." : "Save item"}</Button>
               </form>
             </motion.div>
           </div>
         )}
 
-        {/* Confirmation Modal */}
         {deleteConfirm && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-surface border border-border/50 p-6 sm:p-8 rounded-3xl shadow-xl w-full max-w-sm text-center">
-              <div className="w-14 h-14 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mx-auto mb-3 border border-red-500/20">
-                <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-              </div>
-              <h3 className="text-lg font-black mb-1">Delete Item?</h3>
-              <p className="text-text-muted text-xs mb-6 leading-relaxed">Are you sure you want to delete <span className="font-bold text-text-main">{deleteConfirm.name}</span>? This action cannot be undone.</p>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className="bg-surface border border-border p-6 rounded-2xl shadow-lg w-full max-w-sm text-center"
+            >
+              <h3 className="text-lg font-medium text-text-main mb-2">Delete item</h3>
+              <p className="text-text-muted text-sm mb-6 leading-relaxed">Are you sure you want to delete <span className="font-medium text-text-main">{deleteConfirm.name}</span>? This cannot be undone.</p>
               <div className="flex gap-3">
-                <Button variant="secondary" onClick={() => setDeleteConfirm(null)} className="flex-1 h-11 rounded-xl text-xs font-bold border-border/50">Cancel</Button>
-                <Button onClick={() => handleRemoveMenuItem(deleteConfirm.id)} className="flex-1 h-11 rounded-xl bg-red-500 hover:bg-red-600 text-white shadow-md border-transparent text-xs font-bold">Delete</Button>
+                <Button variant="secondary" onClick={() => setDeleteConfirm(null)} className="flex-1 h-10 text-xs">Cancel</Button>
+                <Button onClick={() => handleRemoveMenuItem(deleteConfirm.id)} className="flex-1 h-10 !bg-red-600 hover:!bg-red-700 text-white text-xs">Delete</Button>
               </div>
             </motion.div>
           </div>

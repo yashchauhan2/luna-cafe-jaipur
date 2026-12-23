@@ -11,7 +11,7 @@
     "dev": "node --watch backend/server.js",
     "seed": "node scripts/seed.js",
     "ui:dev": "cd ui-system && npm run dev",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node scripts/test-system.js",
     "electron:dev": "set NODE_ENV=development&& set APP_MODE=user&& electron .",
     "electron:admin": "set NODE_ENV=development&& set APP_MODE=admin&& electron .",
     "electron:build:user": "set APP_MODE=user&& electron-builder -c.productName=\"Smart Canteen User\" -c.appId=\"com.smartcanteen.user\"",

@@ -1,26 +1,31 @@
 /**
  * ORDER CONTROLLER
- * Logic for creating, retrieving, and updating customer orders.
- * Handles stock verification, real-time status notifications, and batch queries.
+ * Creates, retrieves and updates orders.
+ * SECURITY: every price and the GST amount are calculated on the server from the database.
  */
 
 const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
 const { isValidObjectId } = require('../middlewares/validate');
+const { GST_RATE } = require('../config');
 
-// Extract valid status constants from the Order model for validation
 const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS } = Order;
+const MAX_ITEMS_PER_ORDER = 50;
+const MAX_QTY_PER_ITEM = 50;
 
-// ─── Helpers ────────────────────────────────────────────────
+const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * Format a Mongoose Order document into a clean API response.
- * Filters out internal MongoDB fields and ensures a flat, readable object.
+ * Format an Order for API responses.
+ * The customer's phone number is only included when explicitly requested (admin list).
  */
-function formatOrder(o) {
-  return {
+function formatOrder(o, { includePhone = false } = {}) {
+  const out = {
     id: o._id,
     table_number: o.table_number,
+    customer_name: o.customer_name || 'Guest',
+    subtotal: o.subtotal ?? o.total_price,
+    gst_amount: o.gst_amount ?? 0,
     total_price: o.total_price,
     payment_method: o.payment_method,
     payment_status: o.payment_status,
@@ -34,33 +39,39 @@ function formatOrder(o) {
       price: i.price
     }))
   };
+  if (includePhone) out.customer_phone = o.customer_phone || '';
+  return out;
 }
 
-// ─── Controllers ────────────────────────────────────────────
-// All handlers are plain async functions. Errors propagate to the
-// global errorHandler via asyncHandler (wired in routes).
-
 /**
- * POST /api/orders — Submit a new customer order.
- * Performs deep validation of items, calculates total price, and triggers real-time alerts.
+ * POST /api/orders - Submit a new customer order.
+ * Body: { table_number, items: [{ menu_item_id, quantity }], payment_method, customer_name?, customer_phone? }
+ * Any "price" sent by the client is ignored.
  */
 async function createOrder(req, res) {
-  const { table_number, items, payment_method } = req.body;
+  const { table_number, items, payment_method, customer_name, customer_phone } = req.body || {};
 
-  // --- 1. Basic Field Validation ---
+  // --- 1. Basic field validation ---
   if (!table_number || typeof table_number !== 'string' || table_number.trim().length === 0) {
     return res.status(400).json({ success: false, error: 'table_number is required and must be a non-empty string' });
+  }
+  const tableNumber = table_number.trim();
+  if (!/^(?:[1-9]|10)$/.test(tableNumber)) {
+    return res.status(400).json({ success: false, error: 'table_number must be between 1 and 10' });
   }
 
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ success: false, error: 'items must be a non-empty array' });
+  }
+  if (items.length > MAX_ITEMS_PER_ORDER) {
+    return res.status(400).json({ success: false, error: `An order can contain at most ${MAX_ITEMS_PER_ORDER} items` });
   }
 
   if (!payment_method || !PAYMENT_METHODS.includes(payment_method)) {
     return res.status(400).json({ success: false, error: `payment_method must be one of: ${PAYMENT_METHODS.join(', ')}` });
   }
 
-  // --- 2. Per-item Structure Validation ---
+  // --- 2. Per-item structure validation (price is deliberately NOT read from the client) ---
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!item || typeof item !== 'object') {
@@ -69,19 +80,14 @@ async function createOrder(req, res) {
     if (!isValidObjectId(item.menu_item_id)) {
       return res.status(400).json({ success: false, error: `items[${i}].menu_item_id is missing or invalid` });
     }
-    if (!Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isInteger(item.quantity)) {
-      return res.status(400).json({ success: false, error: `items[${i}].quantity must be a positive integer` });
-    }
-    if (!Number.isFinite(item.price) || item.price < 0) {
-      return res.status(400).json({ success: false, error: `items[${i}].price must be a non-negative number` });
+    if (!Number.isInteger(item.quantity) || item.quantity <= 0 || item.quantity > MAX_QTY_PER_ITEM) {
+      return res.status(400).json({ success: false, error: `items[${i}].quantity must be a whole number from 1 to ${MAX_QTY_PER_ITEM}` });
     }
   }
 
-  // --- 3. Populate and verify from Database ---
-  // We re-fetch every item to ensure the price hasn't changed and it's actually in stock.
+  // --- 3. Look up every item in the database ---
   const populatedItems = [];
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
+  for (const item of items) {
     const menuDoc = await MenuItem.findById(item.menu_item_id);
 
     if (!menuDoc) {
@@ -91,42 +97,49 @@ async function createOrder(req, res) {
       return res.status(409).json({ success: false, error: `"${menuDoc.name}" is currently out of stock` });
     }
 
+    const unitPrice = (menuDoc.is_flash_sale && Number.isFinite(menuDoc.flash_sale_price))
+      ? menuDoc.flash_sale_price
+      : menuDoc.price;
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      return res.status(500).json({ success: false, error: `Price unavailable for "${menuDoc.name}"` });
+    }
+
     populatedItems.push({
-      menu_item_id: item.menu_item_id,
+      menu_item_id: menuDoc._id,
       name: menuDoc.name,
-      price: Number(item.price), // Using the price from the request to allow for custom discounts/fees if needed
-      quantity: Number(item.quantity)
+      price: unitPrice,
+      quantity: item.quantity
     });
   }
 
-  // --- 4. Order Creation ---
-  const total_price = populatedItems.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-  
-  // All new orders start as 'Pending' until verified or confirmed.
-  const payment_status = 'Pending';
+  // --- 4. Totals (server-side only; this is what Razorpay charges) ---
+  const subtotal = round2(populatedItems.reduce((sum, i) => sum + i.price * i.quantity, 0));
+  const gst_amount = round2(subtotal * GST_RATE);
+  const total_price = round2(subtotal + gst_amount);
 
   const newOrder = new Order({
-    table_number: table_number.trim(),
+    table_number: tableNumber,
+    customer_name: (customer_name && typeof customer_name === 'string') ? customer_name.trim().slice(0, 60) : 'Guest',
+    customer_phone: (customer_phone && typeof customer_phone === 'string') ? customer_phone.trim().slice(0, 20) : '',
+    subtotal,
+    gst_amount,
     total_price,
     payment_method,
-    payment_status,
+    payment_status: 'Pending',
     order_status: 'Pending',
     items: populatedItems
   });
 
   await newOrder.save();
 
-  // Notify admin/kitchen in real-time via WebSockets
+  // Kitchen/admin alert. Phone numbers are never broadcast to other devices.
   if (req.io) req.io.emit('new_order', formatOrder(newOrder));
-  
+
   res.status(201).json({ success: true, order_id: newOrder._id, order: formatOrder(newOrder) });
 }
 
 /**
- * GET /api/orders — Fetch all orders (newest first).
- * Used by the Admin Dashboard to list all incoming activity.
- * Optional query params:
- *   ?status=Pending — filter by order_status
+ * GET /api/orders (admin only) - All orders, newest first. Includes phone numbers for staff.
  */
 async function getAllOrders(req, res) {
   const filter = {};
@@ -138,12 +151,11 @@ async function getAllOrders(req, res) {
   }
 
   const orders = await Order.find(filter).sort({ created_at: -1 });
-  res.json(orders.map(formatOrder));
+  res.json(orders.map(o => formatOrder(o, { includePhone: true })));
 }
 
 /**
- * GET /api/orders/table/:tableNumber — Fetch orders for a specific table.
- * Useful for specific table-based monitoring or legacy support.
+ * GET /api/orders/table/:tableNumber - Orders for a table (no phone numbers).
  */
 async function getOrdersByTable(req, res) {
   const { tableNumber } = req.params;
@@ -152,16 +164,15 @@ async function getOrdersByTable(req, res) {
   }
 
   const orders = await Order.find({ table_number: tableNumber.trim() }).sort({ created_at: -1 });
-  res.json(orders.map(formatOrder));
+  res.json(orders.map(o => formatOrder(o)));
 }
 
 /**
- * POST /api/orders/:id/status — Update order status and/or payment status.
- * Triggered by the Admin when moving an order through the kitchen pipeline.
+ * POST/PATCH /api/orders/:id/status (admin only) - Update order status and/or payment status.
  */
 async function updateOrderStatus(req, res) {
   const { id } = req.params;
-  const { order_status, payment_status } = req.body;
+  const { order_status, payment_status } = req.body || {};
 
   if (order_status === undefined && payment_status === undefined) {
     return res.status(400).json({ success: false, error: 'Provide at least one field: order_status, payment_status' });
@@ -183,30 +194,27 @@ async function updateOrderStatus(req, res) {
     updates.payment_status = payment_status;
   }
 
-  const updated = await Order.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
+  const updated = await Order.findByIdAndUpdate(id, updates, { returnDocument: 'after', runValidators: true });
   if (!updated) return res.status(404).json({ success: false, error: 'Order not found' });
 
-  // Broadcast the update to the specific user's device in real-time
-  if (req.io) req.io.emit('order_updated', { id, ...updates });
-  
+  if (req.io) req.io.emit('order_updated', { id, ...updates, order: formatOrder(updated) });
+
   res.json({ success: true, order: formatOrder(updated) });
 }
 
 /**
- * POST /api/orders/batch — Fetch multiple specific orders.
- * Essential for the 'Order History' feature where we store IDs in localStorage.
+ * POST /api/orders/batch - Fetch specific orders by ID (used by customers' own order history).
  */
 async function getOrdersBatch(req, res) {
-  const { ids } = req.body;
+  const { ids } = req.body || {};
   if (!Array.isArray(ids)) {
     return res.status(400).json({ success: false, error: 'ids must be an array' });
   }
 
-  // Filter out any invalid object IDs to prevent database query errors
-  const validIds = ids.filter(id => isValidObjectId(id));
-  
+  const validIds = ids.filter(id => isValidObjectId(id)).slice(0, 100);
+
   const orders = await Order.find({ _id: { $in: validIds } }).sort({ created_at: -1 });
-  res.json(orders.map(formatOrder));
+  res.json(orders.map(o => formatOrder(o)));
 }
 
 module.exports = {

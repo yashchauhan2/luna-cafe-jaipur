@@ -1,6 +1,24 @@
 const MenuItem = require('../models/MenuItem');
 
-const VALID_CATEGORIES = ['Meals', 'Fast Food', 'Healthy', 'Snacks', 'Drinks'];
+const VALID_CATEGORIES = [
+  'Burgers',
+  'Sandwiches',
+  'Pizza',
+  'Momos',
+  'Wraps & Rolls',
+  'Fries & Patties',
+  'Garlic Bread',
+  'Beverages',
+  'Chinese & Maggi',
+  'Main Course',
+  'Biryani & Meals',
+  // Legacy aliases kept for backwards compatibility
+  'Meals',
+  'Fast Food',
+  'Healthy',
+  'Snacks',
+  'Drinks'
+];
 
 /**
  * Format a Mongoose MenuItem document into a clean API response object.
@@ -14,7 +32,10 @@ function formatMenuItem(item) {
     image_url: item.image_url,
     in_stock: item.in_stock ? 1 : 0,
     is_flash_sale: item.is_flash_sale || false,
-    flash_sale_price: item.flash_sale_price || null
+    flash_sale_price: item.flash_sale_price || null,
+    rating: item.rating ?? 4.5,
+    prepTime: item.prepTime || '12 mins',
+    tags: Array.isArray(item.tags) ? item.tags : []
   };
 }
 
@@ -53,8 +74,7 @@ async function addMenuItem(req, res) {
     return res.status(400).json({ success: false, error: `Category must be one of: ${VALID_CATEGORIES.join(', ')}` });
   }
 
-  const BASE_URL = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3005}`;
-  const image_url = req.file ? `${BASE_URL}/uploads/${req.file.filename}` : null;
+  const image_url = req.file ? `/uploads/${req.file.filename}` : null;
 
   const newItem = new MenuItem({
     name: name.trim(),
@@ -96,7 +116,7 @@ async function editMenuItem(req, res) {
   const updated = await MenuItem.findByIdAndUpdate(
     id,
     { name: name.trim(), price: parsedPrice, category },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!updated) return res.status(404).json({ success: false, error: 'Menu item not found' });
 
@@ -126,7 +146,7 @@ async function toggleStock(req, res) {
     return res.status(400).json({ success: false, error: 'in_stock field is required (0 or 1)' });
   }
 
-  const updated = await MenuItem.findByIdAndUpdate(id, { in_stock: !!in_stock }, { new: true });
+  const updated = await MenuItem.findByIdAndUpdate(id, { in_stock: !!in_stock }, { returnDocument: 'after' });
   if (!updated) return res.status(404).json({ success: false, error: 'Menu item not found' });
 
   if (req.io) req.io.emit('menu_updated', { id, in_stock: updated.in_stock ? 1 : 0 });
@@ -154,7 +174,7 @@ async function toggleFlashSale(req, res) {
   const updated = await MenuItem.findByIdAndUpdate(
     id,
     { is_flash_sale: !!is_flash_sale, flash_sale_price: is_flash_sale ? flash_sale_price : null },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) return res.status(404).json({ success: false, error: 'Menu item not found' });
 

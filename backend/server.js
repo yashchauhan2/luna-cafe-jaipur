@@ -4,11 +4,11 @@
  * Handles API routes, MongoDB connection, and Socket.io real-time communication.
  */
 
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
-const path = require('path');
 const cors = require('cors');
 const mongoose = require('mongoose');
 
@@ -16,6 +16,9 @@ const mongoose = require('mongoose');
 const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const statusRoutes = require('./routes/statusRoutes');
+const authRoutes = require('./routes/authRoutes');
+const { requireAdmin } = require('./controllers/authController');
+const { GST_RATE } = require('./config');
 const paymentRoutes = require('./routes/paymentRoutes');
 const tableController = require('./controllers/tableController');
 const asyncHandler = require('./middlewares/asyncHandler');
@@ -59,20 +62,18 @@ app.use((req, res, next) => {
 
 // ─── API Routes ─────────────────────────────────────────────
 
+// Staff-only writes: GET is public, POST/PUT/DELETE require admin login.
+app.use('/api/menu', (req, res, next) => (req.method === 'GET' ? next() : requireAdmin(req, res, next)));
 app.use('/api/menu', menuRoutes);         // Menu items, categories, and stock
 app.use('/api/orders', orderRoutes);       // Order placement and history
+app.use('/api/auth', authRoutes);          // Staff login / logout
+// Kitchen status can only be changed by staff; reading it is public.
+app.use('/api/status', (req, res, next) => (req.method === 'GET' ? next() : requireAdmin(req, res, next)));
 app.use('/api/status', statusRoutes);       // Kitchen & Canteen status
 app.use('/api/payment', paymentRoutes);     // Razorpay integration & verification
 
-// Diagnostics endpoint
-app.get('/api/diagnostics', (req, res) => {
-  res.json({
-    timestamp: new RegExp().toString(),
-    status: 'ok',
-    headers: req.headers,
-    remoteAddress: req.socket.remoteAddress
-  });
-});
+// Public settings the customer app needs (e.g. GST rate)
+app.get('/api/config', (req, res) => res.json({ gst_rate: GST_RATE }));
 
 // Table occupancy tracking (mapped in the interactive UI)
 app.get('/api/tables', asyncHandler(tableController.getTableStatuses));

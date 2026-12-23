@@ -4,7 +4,7 @@ const Order = require('../models/Order');
  * GET /api/tables
  * 
  * Returns status of all tables based on active orders.
- * A table is 'Occupied' if it has a 'Pending' or 'Preparing' order.
+ * A table stays occupied until all of its orders are completed.
  */
 async function getTableStatuses(req, res) {
   // Define total number of tables (matching frontend)
@@ -12,7 +12,8 @@ async function getTableStatuses(req, res) {
   
   // Find tables with active orders
   const activeOrders = await Order.find({
-    order_status: { $in: ['Pending', 'Preparing'] }
+    order_status: { $nin: ['Completed', 'Cancelled'] },
+    $or: [{ payment_method: 'Cash' }, { payment_status: 'Paid' }]
   }).distinct('table_number');
 
   const tables = [];
