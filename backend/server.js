@@ -126,8 +126,18 @@ process.on('uncaughtException', (err) => {
 
 // ─── Database Connection & Server Start ─────────────────────
 mongoose.connect(MONGO_URI)
-  .then(() => {
+  .then(async () => {
     console.log(`✓ Connected to MongoDB at ${MONGO_URI}`);
+    try {
+      const MenuItem = require('./models/MenuItem');
+      if ((await MenuItem.countDocuments()) === 0) {
+        const lunaMenuItems = require('./data/lunaMenu');
+        await MenuItem.insertMany(lunaMenuItems);
+        console.log(`✓ Auto-seeded ${lunaMenuItems.length} Luna Cafe menu items`);
+      }
+    } catch (seedErr) {
+      console.error('✗ Auto-seed warning:', seedErr.message);
+    }
     server.listen(PORT, () => {
       console.log(`✓ Server running on http://localhost:${PORT}`);
       console.log(`  Environment: ${process.env.NODE_ENV || 'development'}`);
