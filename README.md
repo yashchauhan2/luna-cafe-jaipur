@@ -1,252 +1,110 @@
 <div align="center">
 
-# ▲ Smart Canteen
+# Luna Cafe · Jaipur
 
-**The high-performance smart canteen protocol.**
+**Digital Table & Takeaway QR Ordering + Live Kitchen POS**
 
-[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://mongodb.com)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](#license)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://mongodb.com)
 
-[Website](#) · [Documentation](#) · [Architecture](#architecture) · [API Reference](#api-reference)
+[Live Customer App](https://luna-cafe-three.vercel.app) · [Takeaway QR Menu](https://luna-cafe-three.vercel.app/menu/?table=Takeaway) · [Staff Kitchen POS](https://luna-cafe-three.vercel.app/admin)
 
-<br/>
-<img src="./screenshots/hero-preview.png" width="100%" alt="Smart Canteen Interface Preview" style="border-radius: 8px; border: 1px solid #333;" />
 </div>
-
-<br/>
-
-## About
-
-**Smart Canteen** is a cloud-native, real-time institutional dining platform. Built to eliminate queue latency and order mismanagement, it provides a seamless bridge between hungry diners and high-output kitchens by converting manual paper tickets into an intelligent digital ecosystem.
-
-Engineered with a focus on maximum concurrency, atomicity, and an elite developer experience.
 
 ---
 
-## Features
+## Overview
 
-### ✦ Real-Time Orchestration
-- **Instant Sync:** Menu availability, order progression, and live tracking propagate with sub-100ms latency across thousands of clients via WebSocket connections.
-- **Bi-Directional Bus:** Dedicated event gateway utilizing `Socket.io` ensures clients only receive required diffs instead of polling.
+**Luna Cafe · Jaipur** is a real-time QR dining and takeaway platform built specifically for Luna Cafe in Jaipur. Customers scan a table QR (Tables 1–10) or the Common Outside Takeaway QR, browse the 106-item menu across 11 categories, pay directly via Luna Cafe's official Google Pay UPI QR, and track their order live from kitchen prep to pickup.
 
-### ✦ Ecosystem Native
-- **Cross-Platform:** Natively deployed as a Web App, Progressive Web App (PWA), Android application via Capacitor, and a Desktop Kiosk application via Electron.
-- **Unified Engine:** A single Next.js UI monolith scales elegantly across all device forms.
+---
 
-### ✦ Enterprise-Grade Interfaces
-- **Premium Design System:** High-contrast dark interfaces paired with 60fps hardware-accelerated Framer Motion animations.
-- **Atomic Operations:** Strict Mongoose schemas and transactional writes guarantee that stock limits cannot be bypassed.
+## Key Features
+
+- **Table Map & Common Outside Takeaway QR:** Guests at Tables 1–10 order from their seat; walk-in or outside customers scan the Common Takeaway QR (`/menu?table=Takeaway`) without occupying any table.
+- **Direct Official UPI QR Checkout:** Accepts online UPI payments via Luna Cafe's Google Pay QR (`9511365436@okbizaxis`) before submitting orders to the kitchen, with mandatory customer name and optional mobile number.
+- **Owner Support Built In:** Customers can Call or WhatsApp the cafe owner directly from the top navigation bar, cart modal, or order tracker.
+- **Live Kitchen & Staff POS (`/admin`):** Passcode-protected terminal with real-time WebSocket updates, kitchen sound chime, Preparing → Ready → Completed → Cancel workflow, KOT thermal slip printing, menu & stock toggles, sales charts, and one-click printable QR stickers for Tables 1–10 + Common Takeaway.
 
 ---
 
 ## Architecture
 
-Smart Canteen operates on a decoupled event-driven architecture, optimizing for speed and payload size.
-
 ```mermaid
 graph LR
-    subgraph Clients
-        C[Next.js Client]
-        A[Admin Panel]
-    end
-    
-    subgraph Core
-        API[Express Engine]
-        WS((Real-Time Gateway))
-    end
-    
-    subgraph Infrastructure
-        DB[(MongoDB)]
-        Pay[Razorpay]
-    end
-
-    C -->|REST| API
-    A -->|REST| API
-    API <-->|State Mutate| DB
-    API -->|HMAC| Pay
-    
-    API -.->|Inject Events| WS
-    WS ==|Broadcast Diffs|==> C
-    WS ==|Broadcast Diffs|==> A
+    C[Customer App · Vercel] -->|REST + WebSocket| API[Express API · Render]
+    A[Kitchen POS /admin · Vercel] -->|Bearer Auth + REST + WS| API
+    API <-->|Mongoose| DB[(MongoDB Atlas)]
 ```
 
 ---
 
 ## Tech Stack
 
-We utilize a modern JavaScript-centric tech stack capable of cross-platform deployment and high concurrency.
-
-**Frontend**
-- **Framework:** Next.js 16 (App Router)
-- **State & Interactivity:** React 19, Recharts
-- **Styling:** Tailwind CSS v4, Framer Motion
-- **Native Bridges:** Capacitor, Electron
-
-**Backend**
-- **Engine:** Node.js, Express.js v5
-- **Real-Time:** Socket.io
-- **Data Layer:** MongoDB via Mongoose 9.5
-- **Payments:** Razorpay API
+- **Frontend:** Next.js 16 (Static Export on Vercel), React 19, Tailwind CSS v4, Framer Motion, Recharts, Socket.io Client
+- **Backend:** Node.js, Express 5, Socket.io, Mongoose 9, Multer
+- **Database:** MongoDB Atlas (auto-seeds the 106-item Luna Cafe menu on empty database startup)
 
 ---
 
-## Installation
+## Local Setup
 
-### Prerequisites
-Node.js 18.0.0+ and a MongoDB instance are required.
-
-### 1. Setup Environment
-Clone the repository and install dependencies across the monorepo:
-
+### 1. Install Dependencies
 ```bash
-git clone https://github.com/shaan/Smart Canteen.git
-cd Smart Canteen
-
-# Install core and backend dependencies
+git clone https://github.com/yashchauhan2/luna-cafe-jaipur.git
+cd luna-cafe-jaipur
 npm install
-
-# Install frontend dependencies
 cd ui-system && npm install && cd ..
 ```
 
-Duplicate the `.env.example` file to create your environment configuration:
-```bash
-cp .env.example .env
-```
-
-### 2. Configure Environment Variables
-Inside `.env`, define your database and payment keys:
-
+### 2. Configure Environment
+Copy `.env.example` to `.env` and set your `MONGO_URI` and `ADMIN_PASSWORD`:
 ```env
 PORT=3005
 MONGO_URI=mongodb://127.0.0.1:27017/smartcanteen
-BASE_URL=http://localhost:3005
-
-# Use 'mock' to bypass Razorpay during local development
-RAZORPAY_KEY_ID=mock
-RAZORPAY_KEY_SECRET=mock
+ADMIN_PASSWORD=your_private_passcode
+GST_RATE=0
+OWNER_SUPPORT_PHONE=7891203120
+CAFE_UPI_ID=9511365436@okbizaxis
 ```
 
-### 3. Initialize & Boot
-Seed the development database and launch the dual-server environment:
-
+### 3. Run Locally
 ```bash
-# Seed initial mock data
+# Seed menu (optional; backend also auto-seeds if database is empty)
 npm run seed
 
-# Start the backend API & Real-Time Gateway (Port 3005)
+# Start backend API & WebSocket server (Port 3005)
 npm run dev
 
-# Start the Next.js Client (Port 3000)
+# Start Next.js frontend (Port 3000)
 npm run ui:dev
 ```
 
-### Local Cafe Demo and Table QR Codes
-
-- Open the customer start page at `http://localhost:3000`. Choose an available table, or scan a table's QR code with a phone camera.
-- Open `http://localhost:3000/admin` for the demo POS. The demo passcode is `luna123`; use **Table QRs** to print codes for the 10 tables.
-- QR codes use the address shown in the **Website URL** field. `localhost` only works on this computer; for a phone demo, run both servers on the same Wi-Fi and use the computer's LAN IP (or use your deployed HTTPS site URL). Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` in `ui-system/.env.local` when needed.
-- A table is unavailable while it has a cash order or a paid online order that has not been marked Completed in the POS. Unpaid online checkouts do not reserve a table.
-
----
-
-## API Reference
-
-A highly scalable RESTful API built on Express.js v5.
-
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/menu` | Retrieve the active menu and stock status. |
-| `POST` | `/api/orders` | Place a new order with atomic stock deduction. |
-| `GET` | `/api/orders` | Retrieve order history with optional `?status` queries. |
-| `PUT` | `/api/orders/:id/status` | Mutate order state. Triggers real-time broadcasts. |
-| `POST` | `/api/payment/create` | Initialize a Razorpay payment intent. |
-| `POST` | `/api/payment/verify` | Cryptographically verify a webhook signature. |
-| `GET` | `/api/tables` | Fetch interactive table occupancy metrics. |
+### 4. Run Verification Suite
+```bash
+npm test
+npm --prefix ui-system run build
+```
 
 ---
 
 ## Project Structure
 
-A clean separation of concerns dictates the directory layout.
-
 ```text
-smart-canteen/
-├── backend/                  # Node.js + Express API
-│   ├── controllers/          # Business logic handlers
-│   ├── models/               # Mongoose schemas (MenuItem, Order)
-│   └── server.js             # Main entry & Socket.io initialization
-├── ui-system/                # Next.js Frontend Monolith
-│   ├── src/app/              # Next.js App Router
-│   └── src/components/       # Reusable React components & Framer animations
-├── desktop/                  # Electron Application Wrappers
-│   └── main.js               # Kiosk/Admin window manager
-└── package.json              # Monorepo task orchestration
+luna-cafe-jaipur/
+├── backend/
+│   ├── config.js               # Env-backed GST, UPI ID & owner support config
+│   ├── controllers/            # Auth, menu, order, status & table controllers
+│   ├── data/lunaMenu.js        # 106-item Luna Cafe Jaipur menu catalog
+│   ├── models/                 # Mongoose schemas (MenuItem, Order, SystemStatus)
+│   ├── routes/                 # Express API routes
+│   └── server.js               # Express + Socket.io server & auto-seeder
+├── scripts/
+│   ├── seed.js                 # Non-destructive menu seeder
+│   └── test-system.js          # End-to-end API verification suite
+├── ui-system/
+│   ├── public/luna-upi-qr.jpg  # Official Luna Cafe Google Pay QR
+│   └── src/                    # Next.js App Router pages & components
+└── render.yaml                 # Render web service blueprint
 ```
-
----
-
-## Security Practices
-
-Smart Canteen implements strict controls to prevent abuse and data leakage:
-
-- **Payload Limitations:** Express middlewares restrict incoming JSON request bodies to `1mb` to prevent memory exhaustion attacks.
-- **Cryptographic Verification:** Webhook payloads from Razorpay are exclusively validated via SHA256 HMAC signature verification to prevent spoofed payments.
-- **Atomic State Transitions:** Modifying order status or inventory utilizes database-level transactions to eliminate race conditions during high-volume periods.
-
----
-
-## Performance Optimizations
-
-- **Server Components:** Leveraging the Next.js App Router aggressively reduces client-side JavaScript bundles, optimizing Time to Interactive (TTI).
-- **Concurrent Rendering:** React 19 ensures the UI thread remains unblocked even during massive WebSocket broadcasts.
-- **Zero-Runtime CSS:** Tailwind v4 guarantees sub-millisecond compilation and eliminates runtime CSS overhead.
-
----
-
-## Deployment
-
-**Backend (Render / Railway / Heroku)**
-1. Connect the repository.
-2. Build Command: `npm install`
-3. Start Command: `npm start`
-4. Inject `MONGO_URI` and `RAZORPAY` keys in the environment panel.
-
-**Frontend (Vercel)**
-1. Set Root Directory to `ui-system`.
-2. Select Framework Preset: `Next.js`.
-3. Add environment variable: `NEXT_PUBLIC_API_URL=https://your-backend-url.com`
-
----
-
-## Roadmap
-
-- [ ] **Predictive AI:** Suggest optimal side dishes based on historical cart associations.
-- [ ] **QR Ordering:** Scan-to-table functionality that automatically injects location context.
-- [ ] **Advanced Telemetry:** Admin dashboard exports and predictive inventory modeling.
-- [ ] **Native Push:** Web-Push API integration for out-of-app order readiness notifications.
-
----
-
-## Contributing
-
-We welcome contributions to Smart Canteen. Please read our [contributing guidelines](#) before submitting a Pull Request.
-
-1. Fork the repository.
-2. Create your feature branch: `git checkout -b feature/NewFeature`
-3. Commit your changes: `git commit -m 'Add NewFeature'`
-4. Push to the branch: `git push origin feature/NewFeature`
-5. Open a Pull Request.
-
----
-
-## License
-
-Smart Canteen is MIT licensed. See [`LICENSE`](LICENSE) for details.
-
-<br/>
-<div align="center">
-  <p>Engineered by <a href="https://github.com/shaan">Shaan</a>.</p>
-</div>

@@ -1,7 +1,7 @@
 {
-  "name": "Smart Canteen",
-  "short_name": "SmartCanteen",
-  "description": "Elevating Campus Dining through Real-Time Digital Intelligence",
+  "name": "Luna Cafe Jaipur",
+  "short_name": "Luna Cafe",
+  "description": "QR Table & Takeaway Ordering for Luna Cafe, Jaipur",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.smartcanteen.app',
-  appName: 'Smart Canteen',
+  appId: 'com.lunacafe.app',
+  appName: 'Luna Cafe',
   webDir: 'out'
 };
 

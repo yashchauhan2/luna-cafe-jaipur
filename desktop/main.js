@@ -6,7 +6,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
-    title: "Smart Canteen Desktop",
+    title: "Luna Cafe POS",
     icon: path.join(__dirname, '../ui-system/public/favicon.ico'),
     webPreferences: {
       nodeIntegration: false,

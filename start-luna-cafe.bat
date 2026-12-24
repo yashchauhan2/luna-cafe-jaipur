@@ -1,5 +1,5 @@
 @echo off
-title Luna Cafe - Smart Canteen System (Jaipur)
+title Luna Cafe - Ordering & POS System (Jaipur)
 echo ===================================================
 echo        LUNA CAFE JAIPUR - SMART DINING SYSTEM
 echo ===================================================

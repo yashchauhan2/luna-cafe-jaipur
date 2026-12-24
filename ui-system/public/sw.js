@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-canteen-v1';
+const CACHE_NAME = 'luna-cafe-v1';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',

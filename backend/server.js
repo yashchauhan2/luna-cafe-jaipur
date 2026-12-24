@@ -1,5 +1,5 @@
 /**
- * SMART CANTEEN BACKEND SERVER
+ * LUNA CAFE JAIPUR BACKEND SERVER
  * Entry point for the Node.js / Express backend.
  * Handles API routes, MongoDB connection, and Socket.io real-time communication.
  */
@@ -91,7 +91,7 @@ app.get('/admin', (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({
-    name: 'Smart Canteen API',
+    name: 'Luna Cafe Jaipur API',
     version: '1.0.0',
     status: 'running',
     endpoints: ['/api/menu', '/api/orders', '/api/status', '/api/payment']

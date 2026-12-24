@@ -1,7 +1,7 @@
 {
-  "name": "smart-canteen",
+  "name": "luna-cafe-jaipur",
   "version": "1.0.0",
-  "description": "",
+  "description": "Luna Cafe Jaipur — QR Ordering & Kitchen POS",
   "engines": {
     "node": ">=18.0.0"
   },
@@ -14,8 +14,8 @@
     "test": "node scripts/test-system.js",
     "electron:dev": "set NODE_ENV=development&& set APP_MODE=user&& electron .",
     "electron:admin": "set NODE_ENV=development&& set APP_MODE=admin&& electron .",
-    "electron:build:user": "set APP_MODE=user&& electron-builder -c.productName=\"Smart Canteen User\" -c.appId=\"com.smartcanteen.user\"",
-    "electron:build:admin": "set APP_MODE=admin&& electron-builder -c.productName=\"Smart Canteen Admin\" -c.appId=\"com.smartcanteen.admin\"",
+    "electron:build:user": "set APP_MODE=user&& electron-builder -c.productName=\"Luna Cafe User\" -c.appId=\"com.lunacafe.user\"",
+    "electron:build:admin": "set APP_MODE=admin&& electron-builder -c.productName=\"Luna Cafe Admin\" -c.appId=\"com.lunacafe.admin\"",
     "electron:build": "npm run electron:build:user && npm run electron:build:admin",
     "electron:pack": "electron-builder --dir"
   },
@@ -37,8 +37,8 @@
     "electron-builder": "^26.8.1"
   },
   "build": {
-    "appId": "com.smartcanteen.desktop",
-    "productName": "Smart Canteen",
+    "appId": "com.lunacafe.desktop",
+    "productName": "Luna Cafe",
     "directories": {
       "output": "dist"
     },
