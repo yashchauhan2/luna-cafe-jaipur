@@ -43,6 +43,7 @@ export default function OrderTrackingPage() {
               customer_name: o.customer_name || 'Guest',
               payment_status: o.payment_status,
               payment_method: o.payment_method,
+              upi_utr: o.upi_utr || '',
               items: o.items.map(i => ({ title: i.name, quantity: i.quantity, price: `₹${i.price.toFixed(2)}` })),
               total: o.total_price.toFixed(2),
               time: new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -181,7 +182,9 @@ export default function OrderTrackingPage() {
             </div>
             <p className="text-xs font-medium text-primary mb-1">Luna Cafe · Jaipur</p>
             <h1 className="text-3xl font-medium text-text-main mb-2">Order sent</h1>
-            <p className="text-text-muted text-sm tabular-nums">Preparing order for Table {order.table_number || '—'}</p>
+            <p className="text-text-muted text-sm tabular-nums">
+              Preparing order for {order.table_number === 'Takeaway' ? 'Takeaway (Outside)' : `Table ${order.table_number || '—'}`}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -193,7 +196,7 @@ export default function OrderTrackingPage() {
               <span className="text-xs font-medium text-primary">Live kitchen</span>
               {order.table_number && (
                 <span className="px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary text-xs font-medium tabular-nums">
-                  Table {order.table_number}
+                  {order.table_number === 'Takeaway' ? 'Takeaway · Outside' : `Table ${order.table_number}`}
                 </span>
               )}
             </div>
@@ -289,7 +292,9 @@ export default function OrderTrackingPage() {
             <div className="bg-surface rounded-2xl p-5 border border-border shadow-soft">
               <div className="pb-3 mb-3 border-b border-border flex justify-between items-center text-xs text-text-muted">
                 <span className="font-medium">Order receipt</span>
-                <span className="tabular-nums">Table {order.table_number || '—'}</span>
+                <span className="tabular-nums">
+                  {order.table_number === 'Takeaway' ? 'Takeaway · Outside' : `Table ${order.table_number || '—'}`}
+                </span>
               </div>
 
               <div className="space-y-2.5 mb-4 max-h-56 overflow-y-auto">
@@ -309,6 +314,12 @@ export default function OrderTrackingPage() {
                   <span className="text-text-muted">Payment method</span>
                   <span className="font-medium text-text-main">{order.payment_method}</span>
                 </div>
+                {order.upi_utr && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-text-muted">UPI Ref / UTR</span>
+                    <span className="font-mono font-medium text-text-main tabular-nums">{order.upi_utr}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted">Payment status</span>
                   <span className={`font-medium ${order.payment_status === 'Paid' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
@@ -321,7 +332,7 @@ export default function OrderTrackingPage() {
                 </div>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-border">
+              <div className="mt-5 pt-4 border-t border-border space-y-2.5">
                 <Button
                   onClick={() => router.push(order.table_number ? `/menu?table=${encodeURIComponent(order.table_number)}` : '/map')}
                   variant="secondary"
@@ -329,6 +340,14 @@ export default function OrderTrackingPage() {
                 >
                   Order more items
                 </Button>
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs text-text-muted">
+                  <span>Need help? Owner support</span>
+                  <div className="flex items-center gap-2">
+                    <a href="tel:+917891203120" className="text-primary font-medium hover:underline">Call</a>
+                    <span>·</span>
+                    <a href="https://wa.me/917891203120" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">WhatsApp</a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

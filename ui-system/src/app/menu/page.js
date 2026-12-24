@@ -69,9 +69,16 @@ export default function MenuPage() {
 
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const urlTable = params.get("table")?.trim();
-      if (!urlTable || !/^(?:[1-9]|10)$/.test(urlTable)) {
+      const rawTable = params.get("table")?.trim() || '';
+      const isTakeaway = /^(takeaway|outside)$/i.test(rawTable);
+      const urlTable = isTakeaway ? 'Takeaway' : rawTable;
+      if (!urlTable || (!isTakeaway && !/^(?:[1-9]|10)$/.test(urlTable))) {
         router.replace('/map');
+      } else if (isTakeaway) {
+        localStorage.setItem('tableNumber', 'Takeaway');
+        setTable('Takeaway');
+        setTableGate('available');
+        showToast({ type: "success", message: 'Takeaway / Outside ordering active' });
       } else {
         fetchApi(API_ENDPOINTS.TABLES).then((statuses) => {
           if (cancelled) return;
@@ -201,7 +208,7 @@ export default function MenuPage() {
                 </span>
                 {table && (
                   <span className="bg-primary text-white px-2.5 py-0.5 rounded-md text-xs font-medium tabular-nums">
-                    Table {table}
+                    {table === 'Takeaway' ? 'Takeaway · Outside' : `Table ${table}`}
                   </span>
                 )}
               </div>
@@ -209,7 +216,9 @@ export default function MenuPage() {
                 Freshly made to order
               </h1>
               <p className="text-white/80 text-xs sm:text-sm max-w-md mt-1">
-                Order from your table for direct kitchen service
+                {table === 'Takeaway'
+                  ? 'Order ahead from anywhere and pick up fresh at the counter'
+                  : 'Order from your table for direct kitchen service'}
               </p>
             </div>
           </div>
@@ -220,7 +229,7 @@ export default function MenuPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
             <div>
               <p className="text-xs font-medium text-primary mb-1">
-                {table ? `Menu · Table ${table}` : 'Menu'}
+                {table === 'Takeaway' ? 'Menu · Takeaway / Outside' : table ? `Menu · Table ${table}` : 'Menu'}
               </p>
               <h2 className="text-2xl sm:text-3xl font-medium text-text-main">Explore dishes</h2>
             </div>

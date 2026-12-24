@@ -157,6 +157,18 @@ function MapContent() {
         >
           {!statusesReady ? 'Checking availability' : selectedTable ? 'Open menu' : 'Select a free table above'}
         </Button>
+
+        <button
+          type="button"
+          onClick={() => {
+            localStorage.setItem('tableNumber', 'Takeaway');
+            showToast({ type: 'success', message: 'Takeaway / Outside mode selected' });
+            router.push('/menu?table=Takeaway');
+          }}
+          className="mt-3 w-full h-10 rounded-lg border border-border bg-secondary hover:bg-secondary/80 text-xs font-medium text-text-main transition-colors cursor-pointer"
+        >
+          Ordering from outside cafe? Order Takeaway
+        </button>
       </form>
     </main>
   );

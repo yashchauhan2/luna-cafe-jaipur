@@ -142,7 +142,7 @@ export default function HistoryPage() {
                 <div className="flex justify-between items-start mb-4 gap-3">
                   <div>
                     <p className="text-xs text-text-muted tabular-nums mb-1">
-                      #{order.id.slice(-6)} · Table {order.table_number}
+                      #{order.id.slice(-6)} · {order.table_number === 'Takeaway' ? 'Takeaway · Outside' : `Table ${order.table_number}`}
                     </p>
                     <h2 className="text-base font-medium text-text-main tabular-nums">
                       {new Date(order.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}

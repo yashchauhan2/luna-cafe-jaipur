@@ -139,15 +139,42 @@ async function runTests() {
     }
   });
 
-  // 6. Create Order + Server-Side Pricing + GST Calculation
+  // 6. Create Dine-In Order (Reject Missing Name / Cash / Missing UTR; Enforce Server-Side Price + GST)
   let createdOrderId = null;
-  await test('Create Dine-In Order (Server-Side Price + GST Check)', async () => {
+  await test('Create Dine-In Order (Mandatory Name, UPI QR UTR, Server-Side Price + GST)', async () => {
     if (!sampleItem) throw new Error('No menu item available to order');
+
+    const noNameRes = await request('POST', '/api/orders', {
+      table_number: '3',
+      payment_method: 'Online',
+      upi_utr: '435198231234',
+      items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
+    });
+    if (noNameRes.status !== 400) throw new Error(`Expected 400 for missing customer_name, got ${noNameRes.status}`);
+
+    const cashRes = await request('POST', '/api/orders', {
+      table_number: '3',
+      customer_name: 'Test Customer',
+      payment_method: 'Cash',
+      upi_utr: '435198231234',
+      items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
+    });
+    if (cashRes.status !== 400) throw new Error(`Expected 400 for disallowed Cash payment, got ${cashRes.status}`);
+
+    const noUtrRes = await request('POST', '/api/orders', {
+      table_number: '3',
+      customer_name: 'Test Customer',
+      payment_method: 'Online',
+      items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
+    });
+    if (noUtrRes.status !== 400) throw new Error(`Expected 400 for missing upi_utr, got ${noUtrRes.status}`);
+
     const orderPayload = {
       table_number: '3',
       customer_name: 'Test Customer',
       customer_phone: '9876543210',
       payment_method: 'Online',
+      upi_utr: '435198231234',
       items: [
         {
           menu_item_id: sampleItem.id,
@@ -169,40 +196,42 @@ async function runTests() {
     if (res.body.order.total_price !== expectedTotal) {
       throw new Error(`Expected total ${expectedTotal}, got ${res.body.order.total_price}`);
     }
+    if (res.body.order.payment_status !== 'Paid' || res.body.order.upi_utr !== '435198231234') {
+      throw new Error('Expected Paid status and upi_utr stored on QR-confirmed order');
+    }
     if (res.body.order.customer_phone !== undefined) {
       throw new Error('Customer phone should not be returned on createOrder response');
     }
     createdOrderId = res.body.order_id;
   });
 
-  // 7. Payment Create + Verify + Repeat Order on Same Table
+  // 7. Repeat Order on Same Table + Common Outside Takeaway Order
   let repeatOrderId = null;
-  await test('Payment Flow & Repeat Order on Same Occupied Table', async () => {
-    const rpRes = await request('POST', '/api/payment/create-order', { order_id: createdOrderId });
-    if (rpRes.status !== 200 || !rpRes.body.razorpay_order_id) {
-      throw new Error(rpRes.body.error || `HTTP ${rpRes.status}`);
-    }
-    const verRes = await request('POST', '/api/payment/verify', {
-      order_id: createdOrderId,
-      razorpay_order_id: rpRes.body.razorpay_order_id,
-      razorpay_payment_id: 'pay_test_' + Date.now(),
-      razorpay_signature: 'mock_signature'
-    });
-    if (verRes.status !== 200 || !verRes.body.success) {
-      throw new Error(verRes.body.error || `HTTP ${verRes.status}`);
-    }
-
-    // Place a second (repeat) order on Table 3 while first order is still Pending/Paid
+  let takeawayOrderId = null;
+  await test('Repeat Order on Occupied Table & Common Takeaway QR Order', async () => {
     const repeatRes = await request('POST', '/api/orders', {
       table_number: '3',
       customer_name: 'Test Repeat Guest',
-      payment_method: 'Cash',
+      payment_method: 'Online',
+      upi_utr: '435198239999',
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
     if (repeatRes.status !== 201 || !repeatRes.body.order_id) {
       throw new Error(repeatRes.body.error || `Repeat order failed: HTTP ${repeatRes.status}`);
     }
     repeatOrderId = repeatRes.body.order_id;
+
+    const takeawayRes = await request('POST', '/api/orders', {
+      table_number: 'Takeaway',
+      customer_name: 'Outside Guest',
+      payment_method: 'Online',
+      upi_utr: '435198235555',
+      items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
+    });
+    if (takeawayRes.status !== 201 || takeawayRes.body.order.table_number !== 'Takeaway') {
+      throw new Error(takeawayRes.body.error || `Takeaway order failed: HTTP ${takeawayRes.status}`);
+    }
+    takeawayOrderId = takeawayRes.body.order_id;
   });
 
   // 8. Kitchen POS Lifecycle: Preparing -> Ready -> Completed & Cancel second order
@@ -213,9 +242,11 @@ async function runTests() {
         throw new Error(`Failed setting ${status}: ${res.body.error || res.status}`);
       }
     }
-    const cancelRes = await request('POST', `/api/orders/${repeatOrderId}/status`, { order_status: 'Cancelled' }, adminToken);
-    if (cancelRes.status !== 200 || cancelRes.body.order.order_status !== 'Cancelled') {
-      throw new Error(`Failed setting Cancelled: ${cancelRes.body.error || cancelRes.status}`);
+    for (const idToCancel of [repeatOrderId, takeawayOrderId]) {
+      const cancelRes = await request('POST', `/api/orders/${idToCancel}/status`, { order_status: 'Cancelled' }, adminToken);
+      if (cancelRes.status !== 200 || cancelRes.body.order.order_status !== 'Cancelled') {
+        throw new Error(`Failed setting Cancelled: ${cancelRes.body.error || cancelRes.status}`);
+      }
     }
   });
 

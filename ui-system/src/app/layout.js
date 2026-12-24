@@ -58,7 +58,6 @@ export default function RootLayout({ children }) {
           <Preloader />
           {children}
         </ThemeAnimationWrapper>
-        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
         <Script
           id="register-sw"
           strategy="afterInteractive"

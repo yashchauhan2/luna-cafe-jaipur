@@ -58,6 +58,16 @@ export default function LandingPage() {
               Choose an available table
             </Button>
             <Button
+              onClick={() => {
+                localStorage.setItem("tableNumber", "Takeaway");
+                router.push('/menu?table=Takeaway');
+              }}
+              variant="secondary"
+              className="h-11"
+            >
+              Order Takeaway (Outside Cafe)
+            </Button>
+            <Button
               onClick={() => router.push('/admin')}
               variant="secondary"
               className="h-11"

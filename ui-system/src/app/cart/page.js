@@ -12,10 +12,14 @@ import Image from "next/image";
 export default function CartPage() {
   const [cart, setCart] = useState({});
   const [menuItems, setMenuItems] = useState([]);
-  const [paymentMethod, setPaymentMethod] = useState("Online");
   const [tableNumber, setTableNumber] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [nameError, setNameError] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [upiUtr, setUpiUtr] = useState("");
+  const [upiId, setUpiId] = useState("9511365436@okbizaxis");
+  const [supportPhone, setSupportPhone] = useState("7891203120");
   const [isProcessing, setIsProcessing] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [gstRate, setGstRate] = useState(0);
@@ -52,7 +56,14 @@ export default function CartPage() {
             };
           });
           setMenuItems(formattedItems);
-          fetch(API_ENDPOINTS.CONFIG).then(r => r.json()).then(c => setGstRate(Number(c.gst_rate) || 0)).catch(() => {});
+          fetch(API_ENDPOINTS.CONFIG)
+            .then(r => r.json())
+            .then(c => {
+              setGstRate(Number(c.gst_rate) || 0);
+              if (c.upi_id) setUpiId(c.upi_id);
+              if (c.owner_support_phone) setSupportPhone(c.owner_support_phone);
+            })
+            .catch(() => {});
         }
       } catch (error) {
         console.error("Failed to fetch menu for cart:", error);
@@ -64,6 +75,7 @@ export default function CartPage() {
 
   const handleNameChange = (val) => {
     setCustomerName(val);
+    if (val.trim()) setNameError(false);
     localStorage.setItem('customerName', val);
   };
 
@@ -99,17 +111,18 @@ export default function CartPage() {
   const total = Math.round((subtotal + taxes) * 100) / 100;
   const totalItemsCount = Object.values(cart).reduce((a, b) => a + b, 0);
 
-  const createInternalOrder = async () => {
+  const createPaidOrder = async (cleanUtr) => {
     const finalTable = tableNumber.trim();
     if (!finalTable) {
-      throw new Error("Select a table before placing an order");
+      throw new Error("Select a table or Takeaway before placing an order");
     }
 
     const payload = {
       table_number: finalTable,
-      customer_name: customerName.trim() || 'Guest',
+      customer_name: customerName.trim(),
       customer_phone: customerPhone.trim() || '',
-      payment_method: paymentMethod,
+      payment_method: 'Online',
+      upi_utr: cleanUtr,
       items: cartItems.map(i => ({
         menu_item_id: i.id,
         quantity: i.quantity
@@ -124,21 +137,22 @@ export default function CartPage() {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to create order');
+      throw new Error(err.error || 'Failed to submit order');
     }
     return await res.json();
   };
 
-  const navigateToTracking = (orderId) => {
+  const navigateToTracking = (orderId, cleanUtr) => {
     localStorage.removeItem('cart');
     const prepTime = Math.floor(Math.random() * 10) + 10;
     const currentOrder = {
       id: orderId,
       status: 'Pending',
-      payment_status: paymentMethod === 'Online' ? 'Paid' : 'Pending',
-      payment_method: paymentMethod,
+      payment_status: 'Paid',
+      payment_method: 'Online',
+      upi_utr: cleanUtr,
       table_number: tableNumber,
-      customer_name: customerName || 'Guest',
+      customer_name: customerName.trim(),
       items: cartItems,
       total: total.toFixed(2),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -150,108 +164,47 @@ export default function CartPage() {
       history.unshift(orderId);
       localStorage.setItem('orderHistory', JSON.stringify(history));
     }
-    showToast({ type: 'success', message: 'Order sent to Luna Cafe kitchen' });
+    showToast({ type: 'success', message: 'Payment confirmed & order sent to Luna Cafe kitchen' });
     router.push(`/order?id=${orderId}`);
   };
 
-  const openRazorpayCheckout = async (orderId) => {
-    const rpRes = await fetch(`${API_ENDPOINTS.PAYMENT}/create-order`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_id: orderId })
-    });
-    if (!rpRes.ok) {
-      const err = await rpRes.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to create payment order');
-    }
-    const { razorpay_order_id, amount, currency, key_id, is_beta } = await rpRes.json();
-
-    if (is_beta) {
-      showToast({ type: 'info', message: 'Processing test payment' });
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      const verifyRes = await fetch(`${API_ENDPOINTS.PAYMENT}/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          razorpay_order_id,
-          razorpay_payment_id: `pay_mock_${Date.now()}`,
-          razorpay_signature: 'mock_signature',
-          order_id: orderId
-        })
-      });
-
-      if (!verifyRes.ok) throw new Error('Mock payment verification failed');
-      return { success: true };
-    }
-
-    return new Promise((resolve, reject) => {
-      const options = {
-        key: key_id,
-        amount,
-        currency,
-        name: 'Luna Cafe Jaipur',
-        description: `Order #${orderId} - Table ${tableNumber}`,
-        order_id: razorpay_order_id,
-        prefill: {
-          name: customerName,
-          contact: customerPhone
-        },
-        handler: async function (response) {
-          try {
-            const verifyRes = await fetch(`${API_ENDPOINTS.PAYMENT}/verify`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                order_id: orderId
-              })
-            });
-            if (!verifyRes.ok) {
-              const err = await verifyRes.json().catch(() => ({}));
-              throw new Error(err.error || 'Payment verification failed');
-            }
-            resolve(response);
-          } catch (err) {
-            reject(err);
-          }
-        },
-        modal: { ondismiss: () => reject(new Error('Payment cancelled by user')) },
-        theme: { color: '#c94f2b' },
-        notes: { internal_order_id: orderId, table: tableNumber }
-      };
-      if (typeof window.Razorpay === 'undefined') {
-        reject(new Error('Razorpay SDK not loaded'));
-        return;
-      }
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', (response) => reject(new Error(response.error?.description || 'Payment failed')));
-      rzp.open();
-    });
-  };
-
-  const handlePlaceOrder = async () => {
+  const handleOpenPaymentStep = () => {
     if (isProcessing) return;
     if (!tableNumber.trim()) {
-      showToast({ type: 'error', message: 'Choose your table before ordering' });
+      showToast({ type: 'error', message: 'Choose your table or Takeaway before ordering' });
+      return;
+    }
+    const cleanName = customerName.trim();
+    if (!cleanName || cleanName.toLowerCase() === 'guest') {
+      setNameError(true);
+      showToast({ type: 'error', message: 'Please enter your name so staff can call you when ready' });
+      const el = document.getElementById('customer-name-input');
+      if (el) el.focus();
+      return;
+    }
+    setIsQrModalOpen(true);
+  };
+
+  const handleConfirmQrPayment = async (e) => {
+    e.preventDefault();
+    if (isProcessing) return;
+    const cleanUtr = upiUtr.trim();
+    if (!/^[a-zA-Z0-9_-]{4,40}$/.test(cleanUtr)) {
+      showToast({ type: 'error', message: 'Enter your UPI Transaction ID / Ref No. (min 4 characters) after paying' });
       return;
     }
 
     setIsProcessing(true);
     try {
-      const orderData = await createInternalOrder();
+      const orderData = await createPaidOrder(cleanUtr);
       const orderId = orderData.order_id;
-      if (paymentMethod === 'Online') {
-        await openRazorpayCheckout(orderId);
-      }
-      navigateToTracking(orderId);
+      setIsQrModalOpen(false);
+      navigateToTracking(orderId, cleanUtr);
     } catch (err) {
-      console.error('Order/Payment error:', err);
+      console.error('Order submit error:', err);
       showToast({
-        type: err.message === 'Payment cancelled by user' ? 'info' : 'error',
-        message: err.message || 'Could not place order'
+        type: 'error',
+        message: err.message || 'Could not submit order'
       });
     } finally {
       setIsProcessing(false);
@@ -297,12 +250,12 @@ export default function CartPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-text-muted mb-1.5">
-                Table number <span className="text-primary">*</span>
+                Order type / Table <span className="text-primary">*</span>
               </label>
               <input
                 type="text"
                 placeholder="Choose on map"
-                value={tableNumber}
+                value={tableNumber === 'Takeaway' ? 'Takeaway (Outside)' : tableNumber ? `Table ${tableNumber}` : ''}
                 readOnly
                 aria-readonly="true"
                 className={`w-full bg-secondary border rounded-lg h-10 px-3 text-sm font-medium text-text-main tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/20 ${!tableNumber.trim() ? 'border-primary' : 'border-border'}`}
@@ -310,15 +263,17 @@ export default function CartPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-text-muted mb-1.5">
-                Name (optional)
+              <label htmlFor="customer-name-input" className="block text-xs font-medium text-text-muted mb-1.5">
+                Your name <span className="text-primary">*</span>
               </label>
               <input
+                id="customer-name-input"
                 type="text"
-                placeholder="Your name"
+                required
+                placeholder="Enter your name (required)"
                 value={customerName}
                 onChange={(e) => handleNameChange(e.target.value)}
-                className="w-full bg-secondary border border-border rounded-lg h-10 px-3 text-sm text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className={`w-full bg-secondary border rounded-lg h-10 px-3 text-sm text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 ${nameError ? 'border-red-500 ring-2 ring-red-500/20' : 'border-border'}`}
               />
             </div>
 
@@ -416,44 +371,24 @@ export default function CartPage() {
         {cartItems.length > 0 && (
           <section className="mb-6">
             <h2 className="text-base font-medium text-text-main mb-3">Payment method</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('Online')}
-                className={`p-4 rounded-xl border text-left transition-colors duration-150 ${
-                  paymentMethod === 'Online'
-                    ? 'border-primary bg-primary/10 text-text-main'
-                    : 'border-border bg-surface text-text-muted hover:text-text-main'
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-1">
+            <div className="p-4 rounded-xl border border-primary bg-primary/10 text-text-main">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 text-primary" fill="none" stroke="currentColor" strokeWidth={1.5}>
-                    <rect x="2" y="5" width="20" height="14" rx="2" />
-                    <path d="M2 10h20" />
+                    <rect x="3" y="3" width="7" height="7" rx="1"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1"/>
+                    <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h1"/>
                   </svg>
-                  <span className="font-medium text-sm text-text-main">Online (UPI or cards)</span>
+                  <span className="font-medium text-sm text-text-main">Pay via Luna Cafe UPI QR (GPay / PhonePe / Paytm)</span>
                 </div>
-                <p className="text-xs text-text-muted">GPay, PhonePe, Paytm, cards</p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('Cash')}
-                className={`p-4 rounded-xl border text-left transition-colors duration-150 ${
-                  paymentMethod === 'Cash'
-                    ? 'border-primary bg-primary/10 text-text-main'
-                    : 'border-border bg-surface text-text-muted hover:text-text-main'
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="w-4 h-4 text-primary" fill="none" stroke="currentColor" strokeWidth={1.5}>
-                    <rect x="2" y="6" width="20" height="12" rx="2" />
-                    <circle cx="12" cy="12" r="2.5" />
-                  </svg>
-                  <span className="font-medium text-sm text-text-main">Pay at counter</span>
-                </div>
-                <p className="text-xs text-text-muted">Cash or UPI at the cashier</p>
-              </button>
+                <span className="text-[11px] font-medium text-primary px-2 py-0.5 rounded bg-primary/10 border border-primary/20">
+                  Online Only
+                </span>
+              </div>
+              <p className="text-xs text-text-muted">
+                Scan the cafe&apos;s official UPI QR on the next step. Your order goes to the kitchen as soon as you confirm payment.
+              </p>
             </div>
           </section>
         )}
@@ -480,20 +415,126 @@ export default function CartPage() {
             </div>
 
             <Button
-              onClick={handlePlaceOrder}
+              onClick={handleOpenPaymentStep}
               disabled={isProcessing || cartItems.length === 0}
               variant="primary"
               className="h-12 text-sm sm:text-base font-medium tabular-nums"
             >
-              {isProcessing ? 'Submitting order...' : `Send order to kitchen · ₹${total.toFixed(2)}`}
+              {`Proceed to Pay via UPI QR · ₹${total.toFixed(2)}`}
             </Button>
 
             <p className="mt-4 text-center text-xs text-text-muted tabular-nums">
-              Table {tableNumber || '—'} · Luna Cafe Jaipur
+              {tableNumber === 'Takeaway' ? 'Takeaway (Outside)' : tableNumber ? `Table ${tableNumber}` : '—'} · Luna Cafe Jaipur
             </p>
           </section>
         )}
       </main>
+
+      {/* Official UPI QR Payment Modal */}
+      {isQrModalOpen && (
+        <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="qr-pay-title"
+            className="w-full max-w-md bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-xl my-6"
+          >
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <p className="text-xs font-medium text-primary">Step 2 of 2 · Pay before kitchen prep</p>
+                <h2 id="qr-pay-title" className="text-xl font-medium text-text-main mt-0.5">
+                  Scan &amp; pay ₹{total.toFixed(2)}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isProcessing && setIsQrModalOpen(false)}
+                aria-label="Close payment modal"
+                className="p-1.5 rounded-lg bg-secondary border border-border text-text-muted hover:text-text-main"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="bg-secondary/60 border border-border rounded-xl p-3 mb-4 flex items-center justify-between text-xs">
+              <span className="text-text-muted">
+                {customerName.trim()} · {tableNumber === 'Takeaway' ? 'Takeaway (Outside)' : `Table ${tableNumber}`}
+              </span>
+              <span className="font-semibold text-primary text-sm tabular-nums">₹{total.toFixed(2)}</span>
+            </div>
+
+            <div className="bg-white rounded-xl p-3 border border-border flex flex-col items-center mb-4">
+              <img
+                src="/luna-upi-qr.jpg"
+                alt="Luna Cafe Official Google Pay UPI QR Code"
+                className="w-56 h-auto max-h-72 object-contain rounded-lg"
+              />
+              <div className="mt-2.5 flex items-center gap-2 text-xs text-neutral-700">
+                <span className="font-mono font-medium">{upiId}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(upiId);
+                    showToast({ type: 'success', message: 'UPI ID copied' });
+                  }}
+                  className="px-2 py-0.5 rounded bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-[11px] font-medium text-neutral-800"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <a
+              href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Luna Cafe')}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Luna Cafe ${tableNumber === 'Takeaway' ? 'Takeaway' : `Table ${tableNumber}`} - ${customerName.trim()}`)}`}
+              className="w-full h-10 mb-4 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-text-main flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Open PhonePe / GPay / Paytm app</span>
+            </a>
+
+            <form onSubmit={handleConfirmQrPayment} className="space-y-3">
+              <div>
+                <label htmlFor="upi-utr-input" className="block text-xs font-medium text-text-muted mb-1">
+                  UPI Ref / Transaction ID (UTR) <span className="text-primary">*</span>
+                </label>
+                <input
+                  id="upi-utr-input"
+                  type="text"
+                  required
+                  minLength={4}
+                  maxLength={40}
+                  placeholder="Enter last 4+ digits or 12-digit UTR"
+                  value={upiUtr}
+                  onChange={(e) => setUpiUtr(e.target.value)}
+                  className="w-full bg-secondary border border-border rounded-lg h-10 px-3 text-sm tabular-nums text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+                <p className="text-[11px] text-text-muted mt-1">
+                  Order is sent to the kitchen only after you pay and enter your UPI Ref ID.
+                </p>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isProcessing}
+                variant="primary"
+                className="h-11 text-sm font-medium"
+              >
+                {isProcessing ? 'Sending to kitchen...' : 'I have paid · Send order to kitchen'}
+              </Button>
+            </form>
+
+            <div className="mt-4 pt-3 border-t border-border text-center">
+              <a
+                href={`tel:+91${supportPhone.replace(/\D/g, '').slice(-10) || '7891203120'}`}
+                className="text-xs text-text-muted hover:text-primary transition-colors"
+              >
+                Payment issue? Call Owner (+91 {supportPhone.replace(/\D/g, '').slice(-10) || '7891203120'})
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
       <BottomNav cartCount={totalItemsCount} />
     </div>
   );

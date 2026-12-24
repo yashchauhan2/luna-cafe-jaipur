@@ -55,7 +55,8 @@ const orderSchema = new mongoose.Schema({
     default: 'Pending',
     enum: { values: ORDER_STATUSES, message: 'Order status must be Pending, Preparing, Ready, Completed or Cancelled' }
   },
-  // Razorpay payment tracking
+  // UPI / Online payment tracking
+  upi_utr: { type: String, default: '', trim: true },
   razorpay_order_id: { type: String, default: null },
   razorpay_payment_id: { type: String, default: null }
 }, {

@@ -29,6 +29,7 @@ function formatOrder(o, { includePhone = false } = {}) {
     total_price: o.total_price,
     payment_method: o.payment_method,
     payment_status: o.payment_status,
+    upi_utr: o.upi_utr || '',
     order_status: o.order_status,
     created_at: o.created_at,
     updated_at: o.updated_at,
@@ -49,15 +50,22 @@ function formatOrder(o, { includePhone = false } = {}) {
  * Any "price" sent by the client is ignored.
  */
 async function createOrder(req, res) {
-  const { table_number, items, payment_method, customer_name, customer_phone } = req.body || {};
+  const { table_number, items, payment_method, customer_name, customer_phone, upi_utr } = req.body || {};
 
   // --- 1. Basic field validation ---
   if (!table_number || typeof table_number !== 'string' || table_number.trim().length === 0) {
     return res.status(400).json({ success: false, error: 'table_number is required and must be a non-empty string' });
   }
-  const tableNumber = table_number.trim();
-  if (!/^(?:[1-9]|10)$/.test(tableNumber)) {
-    return res.status(400).json({ success: false, error: 'table_number must be between 1 and 10' });
+  const rawTable = table_number.trim();
+  const isTakeaway = /^(takeaway|outside)$/i.test(rawTable);
+  if (!isTakeaway && !/^(?:[1-9]|10)$/.test(rawTable)) {
+    return res.status(400).json({ success: false, error: 'table_number must be between 1 and 10, or Takeaway' });
+  }
+  const tableNumber = isTakeaway ? 'Takeaway' : rawTable;
+
+  const cleanName = typeof customer_name === 'string' ? customer_name.trim().slice(0, 60) : '';
+  if (!cleanName || cleanName.toLowerCase() === 'guest') {
+    return res.status(400).json({ success: false, error: 'Customer name is required to place an order' });
   }
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -67,8 +75,13 @@ async function createOrder(req, res) {
     return res.status(400).json({ success: false, error: `An order can contain at most ${MAX_ITEMS_PER_ORDER} items` });
   }
 
-  if (!payment_method || !PAYMENT_METHODS.includes(payment_method)) {
-    return res.status(400).json({ success: false, error: `payment_method must be one of: ${PAYMENT_METHODS.join(', ')}` });
+  if (payment_method !== 'Online') {
+    return res.status(400).json({ success: false, error: 'Only Online UPI QR payment is accepted' });
+  }
+
+  const cleanUtr = typeof upi_utr === 'string' ? upi_utr.trim().slice(0, 40) : '';
+  if (!/^[a-zA-Z0-9_-]{4,40}$/.test(cleanUtr)) {
+    return res.status(400).json({ success: false, error: 'Enter your UPI Transaction ID / Reference (at least 4 characters) after completing payment' });
   }
 
   // --- 2. Per-item structure validation (price is deliberately NOT read from the client) ---
@@ -119,13 +132,14 @@ async function createOrder(req, res) {
 
   const newOrder = new Order({
     table_number: tableNumber,
-    customer_name: (customer_name && typeof customer_name === 'string') ? customer_name.trim().slice(0, 60) : 'Guest',
+    customer_name: cleanName,
     customer_phone: (customer_phone && typeof customer_phone === 'string') ? customer_phone.trim().slice(0, 20) : '',
     subtotal,
     gst_amount,
     total_price,
-    payment_method,
-    payment_status: 'Pending',
+    payment_method: 'Online',
+    payment_status: 'Paid',
+    upi_utr: cleanUtr,
     order_status: 'Pending',
     items: populatedItems
   });

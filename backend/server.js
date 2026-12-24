@@ -18,7 +18,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const statusRoutes = require('./routes/statusRoutes');
 const authRoutes = require('./routes/authRoutes');
 const { requireAdmin } = require('./controllers/authController');
-const { GST_RATE } = require('./config');
+const { GST_RATE, OWNER_SUPPORT_PHONE, CAFE_UPI_ID, CAFE_NAME } = require('./config');
 const paymentRoutes = require('./routes/paymentRoutes');
 const tableController = require('./controllers/tableController');
 const asyncHandler = require('./middlewares/asyncHandler');
@@ -72,8 +72,13 @@ app.use('/api/status', (req, res, next) => (req.method === 'GET' ? next() : requ
 app.use('/api/status', statusRoutes);       // Kitchen & Canteen status
 app.use('/api/payment', paymentRoutes);     // Razorpay integration & verification
 
-// Public settings the customer app needs (e.g. GST rate)
-app.get('/api/config', (req, res) => res.json({ gst_rate: GST_RATE }));
+// Public settings the customer app needs (e.g. GST rate, owner support phone, UPI ID)
+app.get('/api/config', (req, res) => res.json({
+  gst_rate: GST_RATE,
+  owner_support_phone: OWNER_SUPPORT_PHONE,
+  upi_id: CAFE_UPI_ID,
+  cafe_name: CAFE_NAME
+}));
 
 // Table occupancy tracking (mapped in the interactive UI)
 app.get('/api/tables', asyncHandler(tableController.getTableStatuses));

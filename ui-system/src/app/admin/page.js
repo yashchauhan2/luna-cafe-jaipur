@@ -126,27 +126,29 @@ export default function AdminDashboard() {
     }
   };
 
+  const formatAdminOrder = (o) => ({
+    id: o.id,
+    table_number: o.table_number,
+    customer_name: o.customer_name || 'Guest',
+    customer_phone: o.customer_phone || '',
+    payment_method: o.payment_method || 'Online',
+    payment_status: o.payment_status || 'Pending',
+    upi_utr: o.upi_utr || '',
+    total: `₹${o.total_price.toFixed(2)}`,
+    rawTotal: o.total_price,
+    status: o.order_status,
+    items: o.items,
+    created_at: o.created_at,
+    time: new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  });
+
   const fetchOrders = async () => {
     try {
       const res = await adminFetch(API_ENDPOINTS.ORDERS);
       if (res.status === 401) { handleLogout(); return; }
       if (res.ok) {
         const data = await res.json();
-        const formatted = data.map(o => ({
-          id: o.id,
-          table_number: o.table_number,
-          customer_name: o.customer_name || 'Guest',
-          customer_phone: o.customer_phone || '',
-          payment_method: o.payment_method || 'Online',
-          payment_status: o.payment_status || 'Pending',
-          total: `₹${o.total_price.toFixed(2)}`,
-          rawTotal: o.total_price,
-          status: o.order_status,
-          items: o.items,
-          created_at: o.created_at,
-          time: new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }));
-        setOrders(formatted);
+        setOrders(data.map(formatAdminOrder));
       }
     } catch (err) { console.error(err); } finally { setLoadingOrders(false); }
   };
@@ -183,12 +185,28 @@ export default function AdminDashboard() {
       showToast({ type: 'info', message: 'New order received' });
       fetchOrders();
     });
-    socket.on('order_updated', fetchOrders);
+    const handleOrderUpdated = (payload) => {
+      const updatedOrder = payload?.order;
+      const targetId = updatedOrder?.id || payload?.id;
+      if (!targetId) {
+        fetchOrders();
+        return;
+      }
+      setOrders((prev) => prev.map((existing) => {
+        if (existing.id !== targetId) return existing;
+        return {
+          ...existing,
+          status: updatedOrder?.order_status || payload?.order_status || existing.status,
+          payment_status: updatedOrder?.payment_status || payload?.payment_status || existing.payment_status
+        };
+      }));
+    };
+    socket.on('order_updated', handleOrderUpdated);
     socket.on('payment_verified', fetchOrders);
     socket.on('kitchen_status_updated', (data) => setKitchenStatus(data.kitchen_status));
     return () => {
       socket.off('new_order');
-      socket.off('order_updated');
+      socket.off('order_updated', handleOrderUpdated);
       socket.off('payment_verified');
       socket.off('kitchen_status_updated');
     };
@@ -202,7 +220,9 @@ export default function AdminDashboard() {
         body: JSON.stringify({ order_status: status }),
       });
       if (res.ok) {
-        fetchOrders();
+        const data = await res.json().catch(() => null);
+        const updated = data?.order;
+        setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: updated?.order_status || status } : o)));
         showToast({ type: 'success', message: `Order marked ${status}` });
       }
     } catch (err) { console.error(err); }
@@ -216,7 +236,9 @@ export default function AdminDashboard() {
         body: JSON.stringify({ payment_status }),
       });
       if (res.ok) {
-        fetchOrders();
+        const data = await res.json().catch(() => null);
+        const updated = data?.order;
+        setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, payment_status: updated?.payment_status || payment_status } : o)));
         showToast({ type: 'success', message: `Payment marked ${payment_status}` });
       }
     } catch (err) { console.error(err); }
@@ -234,13 +256,16 @@ export default function AdminDashboard() {
   };
 
   const toggleStock = async (item) => {
+    const nextInStock = item.in_stock ? 0 : 1;
     try {
       const res = await adminFetch(`${API_ENDPOINTS.MENU}/${item.id}/stock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ in_stock: item.in_stock ? 0 : 1 }),
+        body: JSON.stringify({ in_stock: nextInStock }),
       });
-      if (res.ok) fetchMenu();
+      if (res.ok) {
+        setMenuItems((prev) => prev.map((m) => (m.id === item.id ? { ...m, in_stock: nextInStock } : m)));
+      }
     } catch (err) { console.error(err); }
   };
 
@@ -342,11 +367,13 @@ export default function AdminDashboard() {
       </div>
     `).join('');
 
+    const locText = order.table_number === 'Takeaway' ? 'Takeaway (Outside)' : `Table ${order.table_number}`;
+
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>KOT - Table ${order.table_number}</title>
+          <title>KOT - ${locText}</title>
           <style>
             @media print { @page { margin: 0; } body { margin: 10px; } }
             body { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.4; color: #000; width: 72mm; }
@@ -359,7 +386,7 @@ export default function AdminDashboard() {
           <div class="center">
             <div style="font-size:16px; font-weight:700;">LUNA CAFE · JAIPUR</div>
             <div style="font-size:11px;">Kitchen Order Ticket</div>
-            <div class="table-badge">Table ${order.table_number}</div>
+            <div class="table-badge">${locText}</div>
             <div style="font-size:11px;">#${order.id.slice(-6)} · ${order.time}</div>
             ${order.customer_name && order.customer_name !== 'Guest' ? `<div style="font-size:12px; margin-top:3px;">Guest: ${order.customer_name} ${order.customer_phone ? `(${order.customer_phone})` : ''}</div>` : ''}
           </div>
@@ -370,6 +397,7 @@ export default function AdminDashboard() {
           </div>
           <div class="dashed center" style="font-size:11px;">
             Payment: <b>${order.payment_method} (${order.payment_status || 'Pending'})</b>
+            ${order.upi_utr ? `<div style="margin-top:2px;">UPI Ref: <b>${order.upi_utr}</b></div>` : ''}
           </div>
         </body>
       </html>
@@ -380,6 +408,50 @@ export default function AdminDashboard() {
       printWindow.print();
       printWindow.close();
     }, 250);
+  };
+
+  const handlePrintCommonQR = () => {
+    const targetUrl = getTableMenuUrl('Takeaway');
+    if (!targetUrl) {
+      showToast({ type: 'error', message: 'Enter a valid website URL for the QR code' });
+      return;
+    }
+    const printWindow = window.open('', '_blank', 'width=520,height=640');
+    if (!printWindow) {
+      showToast({ type: 'error', message: 'Allow pop-ups to print QR code' });
+      return;
+    }
+    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(targetUrl)}`;
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Luna Cafe Jaipur - Common Takeaway QR</title>
+          <style>
+            @media print { body { margin: 20px; } }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; padding: 30px; }
+            .card { border: 2px solid #1f1b16; border-radius: 16px; padding: 28px; text-align: center; width: 300px; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div style="font-size: 22px; font-weight: 700;">Luna Cafe</div>
+            <div style="font-size: 13px; color: #5e554a; margin-bottom: 14px;">Jaipur · Order Ahead &amp; Takeaway</div>
+            <img src="${qrApiUrl}" width="220" height="220" style="display:block; margin: 0 auto 14px;" />
+            <div style="background: #c94f2b; color: #fff; font-size: 15px; font-weight: 600; padding: 6px 16px; border-radius: 8px; display: inline-block;">
+              Scan to Order Anywhere
+            </div>
+            <p style="font-size: 12px; color: #5e554a; margin-top: 12px;">Pay online via UPI QR and pick up fresh at the counter</p>
+          </div>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 350);
   };
 
   const handlePrintAllQRs = () => {
@@ -394,20 +466,22 @@ export default function AdminDashboard() {
       return;
     }
 
-    const qrCardsHtml = Array.from({ length: tableCount }, (_, i) => i + 1).map(num => {
-      const targetUrl = getTableMenuUrl(num);
+    const slots = ['Takeaway', ...Array.from({ length: tableCount }, (_, i) => i + 1)];
+    const qrCardsHtml = slots.map(slot => {
+      const targetUrl = getTableMenuUrl(slot);
       const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(targetUrl)}`;
+      const isCommon = slot === 'Takeaway';
       return `
-        <div style="border: 1.5px solid #1f1b16; border-radius: 12px; padding: 16px; text-align: center; width: 200px; page-break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; margin: 8px;">
+        <div style="border: 1.5px solid ${isCommon ? '#c94f2b' : '#1f1b16'}; border-radius: 12px; padding: 16px; text-align: center; width: 200px; page-break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; margin: 8px;">
           <div style="font-size: 15px; font-weight: 700;">Luna Cafe</div>
           <div style="font-size: 11px; color: #5e554a;">Jaipur</div>
           <div style="margin: 10px 0;">
             <img src="${qrApiUrl}" width="150" height="150" style="display: block; margin: 0 auto;" />
           </div>
-          <div style="background: #1f1b16; color: #fff; font-size: 14px; font-weight: 600; padding: 4px 14px; border-radius: 6px; display: inline-block;">
-            Table ${num}
+          <div style="background: ${isCommon ? '#c94f2b' : '#1f1b16'}; color: #fff; font-size: 14px; font-weight: 600; padding: 4px 14px; border-radius: 6px; display: inline-block;">
+            ${isCommon ? 'Outside / Takeaway' : `Table ${slot}`}
           </div>
-          <div style="font-size: 10px; margin-top: 6px; color: #5e554a;">Scan camera to order</div>
+          <div style="font-size: 10px; margin-top: 6px; color: #5e554a;">${isCommon ? 'Common QR · Order from anywhere' : 'Scan camera to order'}</div>
         </div>
       `;
     }).join('');
@@ -758,7 +832,11 @@ export default function AdminDashboard() {
                                   <span>{order.time}</span>
                                 </div>
                                 <h4 className="text-xl font-medium text-text-main tabular-nums">
-                                  Table <span className="text-primary">{order.table_number}</span>
+                                  {order.table_number === 'Takeaway' ? (
+                                    <span className="text-primary">Takeaway · Outside</span>
+                                  ) : (
+                                    <>Table <span className="text-primary">{order.table_number}</span></>
+                                  )}
                                 </h4>
                                 {order.customer_name && order.customer_name !== 'Guest' && (
                                   <p className="text-xs text-text-muted mt-1 flex items-center gap-1.5 min-w-0">
@@ -787,14 +865,19 @@ export default function AdminDashboard() {
                               ))}
                             </div>
 
-                            <div className="flex justify-between items-center text-xs px-0.5">
-                              <div>
+                            <div className="flex justify-between items-center text-xs px-0.5 gap-2">
+                              <div className="min-w-0">
                                 <span className="text-text-muted mr-1.5">Payment:</span>
                                 <span className={`font-medium ${order.payment_status === 'Paid' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
                                   {order.payment_method} ({order.payment_status || 'Pending'})
                                 </span>
+                                {order.upi_utr && (
+                                  <p className="text-[11px] font-mono text-text-muted mt-0.5 truncate">
+                                    UPI Ref: <span className="text-text-main font-medium">{order.upi_utr}</span>
+                                  </p>
+                                )}
                               </div>
-                              <span className="text-base font-semibold text-text-main tabular-nums">{order.total}</span>
+                              <span className="text-base font-semibold text-text-main tabular-nums shrink-0">{order.total}</span>
                             </div>
                           </div>
 
@@ -1023,6 +1106,57 @@ export default function AdminDashboard() {
                     </Button>
                   </div>
                 </div>
+
+                {/* Common Outside / Takeaway QR */}
+                {(() => {
+                  const commonUrl = getTableMenuUrl('Takeaway');
+                  const commonQrImg = commonUrl
+                    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(commonUrl)}`
+                    : '';
+                  return (
+                    <div className="bg-surface p-5 sm:p-6 rounded-2xl border border-primary/40 shadow-soft flex flex-col sm:flex-row items-center gap-5">
+                      <div className="w-32 h-32 bg-white p-2 rounded-xl border border-border shrink-0 flex items-center justify-center">
+                        {commonQrImg ? (
+                          <img src={commonQrImg} alt="Common Outside Takeaway QR Code" className="w-full h-full object-contain" />
+                        ) : (
+                          <span className="text-xs text-red-600 text-center">Invalid URL</span>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 text-center sm:text-left">
+                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-primary text-xs font-medium mb-2">
+                          Common QR · Outside Cafe / Takeaway
+                        </span>
+                        <h4 className="text-base font-medium text-text-main">
+                          Order from anywhere without occupying a table
+                        </h4>
+                        <p className="text-xs text-text-muted mt-1 leading-relaxed">
+                          Stick this poster outside the cafe, at the counter, or share online. Anyone scanning it opens the menu, pays via your UPI QR, and sends a Takeaway order straight to the kitchen.
+                        </p>
+                        {commonUrl && (
+                          <p className="text-[11px] font-mono text-text-muted mt-2 break-all">{commonUrl}</p>
+                        )}
+                        <div className="mt-3 flex flex-wrap justify-center sm:justify-start gap-2">
+                          <Button onClick={handlePrintCommonQR} className="h-9 px-4 text-xs font-medium !w-auto">
+                            <Icons.Print />
+                            <span>Print Common QR</span>
+                          </Button>
+                          {commonUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(commonUrl);
+                                showToast({ type: 'success', message: 'Takeaway link copied' });
+                              }}
+                              className="h-9 px-3.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-text-main transition-colors"
+                            >
+                              Copy link
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                   {Array.from({ length: tableCount }, (_, i) => i + 1).map((num) => {

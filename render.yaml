@@ -22,3 +22,7 @@ services:
         value: Luna Cafe
       - key: CAFE_CITY
         value: Jaipur
+      - key: OWNER_SUPPORT_PHONE
+        value: "7891203120"
+      - key: CAFE_UPI_ID
+        value: "9511365436@okbizaxis"
