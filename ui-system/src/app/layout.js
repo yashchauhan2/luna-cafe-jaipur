@@ -3,6 +3,7 @@ import "./globals.css";
 import Preloader from "@/components/Preloader";
 import Script from "next/script";
 import ThemeAnimationWrapper from "@/components/ThemeAnimationWrapper";
+import cafeConfig from "@/config/cafe.json";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -15,13 +16,13 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: "Luna Cafe",
-  description: "Experience the finest flavours at Luna Cafe",
+  title: cafeConfig.name,
+  description: cafeConfig.tagline,
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Luna Cafe",
+    title: cafeConfig.name,
   },
 };
 

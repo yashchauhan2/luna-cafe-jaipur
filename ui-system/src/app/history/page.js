@@ -7,6 +7,7 @@ import BottomNav from "@/components/BottomNav";
 import Button from "@/components/Button";
 import { useSocket } from "@/components/SocketProvider";
 import { API_ENDPOINTS } from "@/lib/api";
+import cafeConfig from "@/config/cafe.json";
 
 export default function HistoryPage() {
   const [orders, setOrders] = useState([]);
@@ -106,7 +107,7 @@ export default function HistoryPage() {
       <Navbar />
 
       <div className="container-premium max-w-3xl pt-6 sm:pt-8 pb-6">
-        <p className="text-xs font-medium text-primary mb-1">Luna Cafe · Jaipur</p>
+        <p className="text-xs font-medium text-primary mb-1">{cafeConfig.fullName}</p>
         <h1 className="text-3xl font-medium text-text-main">Order history</h1>
         <p className="text-sm text-text-muted mt-1">Track past and active orders from this device</p>
       </div>

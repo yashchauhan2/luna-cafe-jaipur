@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
 import { API_ENDPOINTS, resolveImageUrl } from "@/lib/api";
 import Image from "next/image";
+import cafeConfig from "@/config/cafe.json";
 
 export default function CartPage() {
   const [cart, setCart] = useState({});
@@ -17,8 +18,8 @@ export default function CartPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [nameError, setNameError] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
-  const [upiId, setUpiId] = useState("9511365436@okbizaxis");
-  const [supportPhone, setSupportPhone] = useState("7891203120");
+  const [upiId, setUpiId] = useState(cafeConfig.upiId);
+  const [supportPhone, setSupportPhone] = useState(cafeConfig.supportPhone);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [gstRate, setGstRate] = useState(0);
@@ -162,7 +163,7 @@ export default function CartPage() {
       history.unshift(orderId);
       localStorage.setItem('orderHistory', JSON.stringify(history));
     }
-    showToast({ type: 'success', message: 'Payment confirmed & order sent to Luna Cafe kitchen' });
+    showToast({ type: 'success', message: `Payment confirmed & order sent to ${cafeConfig.name} kitchen` });
     router.push(`/order?id=${orderId}`);
   };
 
@@ -211,7 +212,7 @@ export default function CartPage() {
 
       <main className="container-premium pt-6 sm:pt-8 max-w-3xl">
         <header className="mb-6">
-          <p className="text-xs font-medium text-primary mb-1">Luna Cafe · Jaipur</p>
+          <p className="text-xs font-medium text-primary mb-1">{cafeConfig.fullName}</p>
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-3xl font-medium text-text-main">Your order</h1>
             <span className="bg-secondary border border-border px-2.5 py-1 rounded-md text-xs font-medium text-text-muted tabular-nums">
@@ -294,7 +295,7 @@ export default function CartPage() {
                 </svg>
               </div>
               <h2 className="text-lg font-medium text-text-main mb-1">Your bag is empty</h2>
-              <p className="text-text-muted text-sm mb-6">Add dishes from the Luna Cafe menu to start your order</p>
+              <p className="text-text-muted text-sm mb-6">Add dishes from the {cafeConfig.name} menu to start your order</p>
               <Button onClick={() => router.push(tableNumber ? `/menu?table=${encodeURIComponent(tableNumber)}` : '/map')} className="w-fit mx-auto px-6 h-10">
                 Browse menu
               </Button>
@@ -372,7 +373,7 @@ export default function CartPage() {
                     <rect x="3" y="14" width="7" height="7" rx="1"/>
                     <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h1"/>
                   </svg>
-                  <span className="font-medium text-sm text-text-main">Pay via Luna Cafe UPI QR (GPay / PhonePe / Paytm)</span>
+                  <span className="font-medium text-sm text-text-main">Pay via {cafeConfig.name} UPI QR (GPay / PhonePe / Paytm)</span>
                 </div>
                 <span className="text-[11px] font-medium text-primary px-2 py-0.5 rounded bg-primary/10 border border-primary/20">
                   Online Only
@@ -416,7 +417,7 @@ export default function CartPage() {
             </Button>
 
             <p className="mt-4 text-center text-xs text-text-muted tabular-nums">
-              {tableNumber === 'Takeaway' ? 'Takeaway (Outside)' : tableNumber ? `Table ${tableNumber}` : '—'} · Luna Cafe Jaipur
+              {tableNumber === 'Takeaway' ? 'Takeaway (Outside)' : tableNumber ? `Table ${tableNumber}` : '—'} · {cafeConfig.name} {cafeConfig.city}
             </p>
           </section>
         )}
@@ -459,8 +460,8 @@ export default function CartPage() {
 
             <div className="bg-white rounded-xl p-3 border border-border flex flex-col items-center mb-4">
               <img
-                src="/luna-upi-qr.jpg"
-                alt="Luna Cafe Official Google Pay UPI QR Code"
+                src={cafeConfig.upiQrImage}
+                alt={`${cafeConfig.name} Official UPI QR Code`}
                 className="w-56 h-auto max-h-72 object-contain rounded-lg"
               />
               <div className="mt-2.5 flex items-center gap-2 text-xs text-neutral-700">
@@ -479,7 +480,7 @@ export default function CartPage() {
             </div>
 
             <a
-              href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('Luna Cafe')}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Luna Cafe ${tableNumber === 'Takeaway' ? 'Takeaway' : `Table ${tableNumber}`} - ${customerName.trim()}`)}`}
+              href={`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(cafeConfig.name)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`${cafeConfig.name} ${tableNumber === 'Takeaway' ? 'Takeaway' : `Table ${tableNumber}`} - ${customerName.trim()}`)}`}
               className="w-full h-10 mb-4 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-text-main flex items-center justify-center gap-2 transition-colors"
             >
               <span>Open PhonePe / GPay / Paytm app</span>
@@ -503,10 +504,10 @@ export default function CartPage() {
 
             <div className="mt-4 pt-3 border-t border-border text-center">
               <a
-                href={`tel:+91${supportPhone.replace(/\D/g, '').slice(-10) || '7891203120'}`}
+                href={`tel:+91${supportPhone.replace(/\D/g, '').slice(-10) || cafeConfig.supportPhone}`}
                 className="text-xs text-text-muted hover:text-primary transition-colors"
               >
-                Payment issue? Call Owner (+91 {supportPhone.replace(/\D/g, '').slice(-10) || '7891203120'})
+                Payment issue? Call Owner (+91 {supportPhone.replace(/\D/g, '').slice(-10) || cafeConfig.supportPhone})
               </a>
             </div>
           </div>

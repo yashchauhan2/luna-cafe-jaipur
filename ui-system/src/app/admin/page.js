@@ -8,6 +8,7 @@ import { API_ENDPOINTS, adminFetch, getAdminToken, setAdminToken, clearAdminToke
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Button from "@/components/Button";
+import cafeConfig from "@/config/cafe.json";
 
 const AdminAnalytics = dynamic(() => import("@/components/AdminAnalytics"), {
   ssr: false,
@@ -49,7 +50,7 @@ export default function AdminDashboard() {
   const [kitchenStatus, setKitchenStatus] = useState("Normal");
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingMenu, setLoadingMenu] = useState(true);
-  const tableCount = 10;
+  const tableCount = cafeConfig.tableCount || 10;
   const [qrBaseUrl, setQrBaseUrl] = useState(process.env.NEXT_PUBLIC_SITE_URL || "");
 
   const [filter, setFilter] = useState("All");
@@ -329,7 +330,7 @@ export default function AdminDashboard() {
       if (res.ok && data.token) {
         setAdminToken(data.token);
         setIsLoggedIn(true);
-        showToast({ type: 'success', message: 'Luna Cafe POS unlocked' });
+        showToast({ type: 'success', message: `${cafeConfig.name} POS unlocked` });
       } else {
         showToast({ type: 'error', message: data.error || 'Invalid passcode' });
       }
@@ -384,7 +385,7 @@ export default function AdminDashboard() {
         </head>
         <body>
           <div class="center">
-            <div style="font-size:16px; font-weight:700;">LUNA CAFE · JAIPUR</div>
+            <div style="font-size:16px; font-weight:700;">${cafeConfig.name.toUpperCase()} · ${cafeConfig.city.toUpperCase()}</div>
             <div style="font-size:11px;">Kitchen Order Ticket</div>
             <div class="table-badge">${locText}</div>
             <div style="font-size:11px;">#${order.id.slice(-6)} · ${order.time}</div>
@@ -426,7 +427,7 @@ export default function AdminDashboard() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Luna Cafe Jaipur - Common Takeaway QR</title>
+          <title>${cafeConfig.name} ${cafeConfig.city} - Common Takeaway QR</title>
           <style>
             @media print { body { margin: 20px; } }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; justify-content: center; padding: 30px; }
@@ -435,8 +436,8 @@ export default function AdminDashboard() {
         </head>
         <body>
           <div class="card">
-            <div style="font-size: 22px; font-weight: 700;">Luna Cafe</div>
-            <div style="font-size: 13px; color: #5e554a; margin-bottom: 14px;">Jaipur · Order Ahead &amp; Takeaway</div>
+            <div style="font-size: 22px; font-weight: 700;">${cafeConfig.name}</div>
+            <div style="font-size: 13px; color: #5e554a; margin-bottom: 14px;">${cafeConfig.city} · Order Ahead &amp; Takeaway</div>
             <img src="${qrApiUrl}" width="220" height="220" style="display:block; margin: 0 auto 14px;" />
             <div style="background: #c94f2b; color: #fff; font-size: 15px; font-weight: 600; padding: 6px 16px; border-radius: 8px; display: inline-block;">
               Scan to Order Anywhere
@@ -473,8 +474,8 @@ export default function AdminDashboard() {
       const isCommon = slot === 'Takeaway';
       return `
         <div style="border: 1.5px solid ${isCommon ? '#c94f2b' : '#1f1b16'}; border-radius: 12px; padding: 16px; text-align: center; width: 200px; page-break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; margin: 8px;">
-          <div style="font-size: 15px; font-weight: 700;">Luna Cafe</div>
-          <div style="font-size: 11px; color: #5e554a;">Jaipur</div>
+          <div style="font-size: 15px; font-weight: 700;">${cafeConfig.name}</div>
+          <div style="font-size: 11px; color: #5e554a;">${cafeConfig.city}</div>
           <div style="margin: 10px 0;">
             <img src="${qrApiUrl}" width="150" height="150" style="display: block; margin: 0 auto;" />
           </div>
@@ -490,7 +491,7 @@ export default function AdminDashboard() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Luna Cafe Jaipur - Table QR Codes</title>
+          <title>${cafeConfig.name} ${cafeConfig.city} - Table QR Codes</title>
           <style>
             @media print { body { margin: 15px; } }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; }
@@ -498,7 +499,7 @@ export default function AdminDashboard() {
           </style>
         </head>
         <body>
-          <h2 style="margin-bottom: 4px;">Luna Cafe, Jaipur — Table QR Codes</h2>
+          <h2 style="margin-bottom: 4px;">${cafeConfig.name}, ${cafeConfig.city} — Table QR Codes</h2>
           <p style="font-size: 12px; color: #666; margin-bottom: 20px;">Cut along the borders and place on each table.</p>
           <div class="grid">${qrCardsHtml}</div>
         </body>
@@ -577,7 +578,7 @@ export default function AdminDashboard() {
         <div className="bg-surface p-8 rounded-2xl border border-border shadow-soft w-full max-w-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <p className="text-xs font-medium text-primary">Luna Cafe · Jaipur</p>
+              <p className="text-xs font-medium text-primary">{cafeConfig.fullName}</p>
               <h1 className="text-2xl font-medium text-text-main mt-1">Staff POS</h1>
             </div>
             <div className="w-10 h-10 bg-secondary border border-border text-primary rounded-lg flex items-center justify-center shrink-0">
@@ -650,8 +651,8 @@ export default function AdminDashboard() {
               </div>
               {(!isSidebarCollapsed || isMobileSidebarOpen) && (
                 <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-text-main leading-tight">Luna Cafe</h2>
-                  <p className="text-xs text-text-muted">Jaipur POS</p>
+                  <h2 className="text-sm font-semibold text-text-main leading-tight">{cafeConfig.name}</h2>
+                  <p className="text-xs text-text-muted">{cafeConfig.city} POS</p>
                 </div>
               )}
             </div>
@@ -693,7 +694,7 @@ export default function AdminDashboard() {
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs text-text-muted whitespace-nowrap">
-                <span className="text-primary font-medium">Luna Cafe</span>
+                <span className="text-primary font-medium">{cafeConfig.name}</span>
                 <span>·</span>
                 <span>POS terminal</span>
               </div>
@@ -1166,7 +1167,7 @@ export default function AdminDashboard() {
                       : '';
                     return (
                       <div key={num} className="bg-surface p-4 rounded-2xl border border-border shadow-soft flex flex-col items-center text-center">
-                        <span className="text-xs font-medium text-primary mb-1">Luna Cafe</span>
+                        <span className="text-xs font-medium text-primary mb-1">{cafeConfig.name}</span>
                         <div className="w-28 h-28 bg-white p-2 rounded-lg border border-border my-2 flex items-center justify-center">
                           {qrUrl ? (
                             <img src={qrUrl} alt={`QR code for Table ${num}`} className="w-full h-full object-contain" />
@@ -1204,7 +1205,7 @@ export default function AdminDashboard() {
               <button type="button" onClick={() => { setIsMenuModalOpen(false); setEditingItem(null); }} className="absolute top-4 right-4 p-2 bg-secondary border border-border rounded-lg text-text-muted hover:text-text-main transition-colors"><Icons.X /></button>
               <div className="mb-5">
                 <h2 className="text-xl font-medium text-text-main">{isMenuModalOpen ? "Add new item" : "Edit item"}</h2>
-                <p className="text-text-muted text-sm mt-1">Configure dish details for the Luna Cafe menu</p>
+                <p className="text-text-muted text-sm mt-1">Configure dish details for the {cafeConfig.name} menu</p>
               </div>
               <form onSubmit={isMenuModalOpen ? handleAddMenuItem : handleEditMenuItem} className="flex flex-col gap-4">
                 <div>
@@ -1219,7 +1220,7 @@ export default function AdminDashboard() {
                   <div>
                     <label className="text-xs font-medium text-text-muted mb-1.5 block" htmlFor="food-category">Category</label>
                     <select id="food-category" value={isMenuModalOpen ? newMenuItem.category : editingItem.category} onChange={(e) => isMenuModalOpen ? setNewMenuItem({ ...newMenuItem, category: e.target.value }) : setEditingItem({ ...editingItem, category: e.target.value })} className="w-full bg-secondary border border-border rounded-lg px-3.5 h-10 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm">
-                      {['Burgers', 'Sandwiches', 'Pizza', 'Momos', 'Wraps & Rolls', 'Fries & Patties', 'Garlic Bread', 'Beverages', 'Chinese & Maggi', 'Main Course', 'Biryani & Meals'].map(c => <option key={c} value={c}>{c}</option>)}
+                      {cafeConfig.categories.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                 </div>

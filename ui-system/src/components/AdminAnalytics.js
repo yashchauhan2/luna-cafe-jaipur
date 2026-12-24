@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
+import cafeConfig from "@/config/cafe.json";
 
 function CountUp({ value, prefix = "", suffix = "", decimals = 0 }) {
   const [displayValue, setDisplayValue] = useState(0);
@@ -150,7 +151,7 @@ export default function AdminAnalytics({ totalRevenue, orders, menuItems, pendin
         <div className="flex justify-between items-baseline mb-5">
           <div>
             <h3 className="text-base font-medium text-text-main">Menu coverage by category</h3>
-            <p className="text-xs text-text-muted mt-0.5">Active dishes across Luna Cafe sections</p>
+            <p className="text-xs text-text-muted mt-0.5">Active dishes across {cafeConfig.name} sections</p>
           </div>
           <span className="text-xs text-text-muted tabular-nums">{menuItems.length} total items</span>
         </div>

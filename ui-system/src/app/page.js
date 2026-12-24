@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Button from "@/components/Button";
+import cafeConfig from "@/config/cafe.json";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -29,8 +30,8 @@ export default function LandingPage() {
       >
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-text-main">Luna Cafe</p>
-            <p className="mt-0.5 text-xs text-text-muted">Jaipur</p>
+            <p className="text-sm font-medium text-text-main">{cafeConfig.name}</p>
+            <p className="mt-0.5 text-xs text-text-muted">{cafeConfig.city}</p>
           </div>
           <div className="h-9 w-9 rounded-lg border border-border bg-surface text-primary flex items-center justify-center">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.5}>

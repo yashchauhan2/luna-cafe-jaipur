@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 import { API_ENDPOINTS } from '@/lib/api';
+import cafeConfig from '@/config/cafe.json';
 
-const DEFAULT_SUPPORT_PHONE = '7891203120';
+const DEFAULT_SUPPORT_PHONE = cafeConfig.supportPhone;
 
 export default function Navbar() {
   const [tableNumber, setTableNumber] = useState(null);
@@ -53,8 +54,8 @@ export default function Navbar() {
               </svg>
             </div>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-base font-semibold text-text-main truncate">Luna Cafe</span>
-              <span className="hidden sm:inline text-xs text-text-muted">Jaipur</span>
+              <span className="text-base font-semibold text-text-main truncate">{cafeConfig.name}</span>
+              <span className="hidden sm:inline text-xs text-text-muted">{cafeConfig.city}</span>
               {locationLabel && (
                 <span className="text-xs font-medium text-primary tabular-nums px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 whitespace-nowrap">
                   {locationLabel}
@@ -94,7 +95,7 @@ export default function Navbar() {
           >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
-                <p className="text-xs font-medium text-primary">Luna Cafe · Jaipur</p>
+                <p className="text-xs font-medium text-primary">{cafeConfig.fullName}</p>
                 <h2 id="owner-support-title" className="text-xl font-medium text-text-main mt-0.5">
                   Owner Support
                 </h2>
@@ -131,7 +132,7 @@ export default function Navbar() {
                 <span>Call owner</span>
               </a>
               <a
-                href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent('Hi Luna Cafe, I need help with my order.')}`}
+                href={`https://wa.me/91${cleanDigits}?text=${encodeURIComponent(`Hi ${cafeConfig.name}, I need help with my order.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-11 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-text-main text-xs font-medium flex items-center justify-center gap-2 transition-colors"

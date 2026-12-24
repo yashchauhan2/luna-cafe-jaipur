@@ -11,6 +11,7 @@ import Button from "@/components/Button";
 import { useToast } from "@/components/ToastProvider";
 import { useSocket } from "@/components/SocketProvider";
 import { API_ENDPOINTS, fetchApi, resolveImageUrl } from "@/lib/api";
+import cafeConfig from "@/config/cafe.json";
 
 export default function MenuPage() {
   const [loading, setLoading] = useState(true);
@@ -168,7 +169,7 @@ export default function MenuPage() {
               <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 21h7M7 5h7" strokeLinecap="round"/>
             </svg>
           </div>
-          <h1 className="mt-4 text-2xl font-medium text-text-main">Luna Cafe</h1>
+          <h1 className="mt-4 text-2xl font-medium text-text-main">{cafeConfig.name}</h1>
           <p role="status" className="mt-2 text-sm text-text-muted">{gateMessage}</p>
           <Button onClick={() => router.replace('/map')} className="mt-6">
             Choose an available table
@@ -194,8 +195,8 @@ export default function MenuPage() {
         <section className="mb-6">
           <div className="relative h-36 sm:h-44 rounded-2xl overflow-hidden bg-[#1f1b16] border border-border">
             <Image
-              src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=2000&auto=format&fit=crop"
-              alt="Luna Cafe Jaipur table dishes"
+              src={cafeConfig.heroImage}
+              alt={`${cafeConfig.name} ${cafeConfig.city} table dishes`}
               fill
               priority
               className="object-cover opacity-55"
@@ -204,7 +205,7 @@ export default function MenuPage() {
             <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-end">
               <div className="flex items-center gap-2 mb-2">
                 <span className="bg-black/60 border border-white/15 px-2.5 py-0.5 rounded-md text-xs font-medium text-white">
-                  Luna Cafe · Jaipur
+                  {cafeConfig.fullName}
                 </span>
                 {table && (
                   <span className="bg-primary text-white px-2.5 py-0.5 rounded-md text-xs font-medium tabular-nums">

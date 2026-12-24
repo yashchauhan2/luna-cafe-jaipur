@@ -8,6 +8,7 @@ import Button from "@/components/Button";
 import dynamic from "next/dynamic";
 import { useToast } from "@/components/ToastProvider";
 import { API_ENDPOINTS, fetchApi } from "@/lib/api";
+import cafeConfig from "@/config/cafe.json";
 
 const CanteenMap = dynamic(() => import("@/components/CanteenMap"), {
   ssr: false,
@@ -72,7 +73,7 @@ function MapContent() {
   return (
     <main className="container-premium max-w-3xl pt-6 sm:pt-8 pb-10 flex flex-col items-center">
       <div className="text-center mb-6">
-        <p className="text-xs font-medium text-primary">Luna Cafe · Jaipur</p>
+        <p className="text-xs font-medium text-primary">{cafeConfig.fullName}</p>
         <h1 className="text-2xl sm:text-3xl font-medium text-text-main mt-1 mb-1.5">
           Select your table
         </h1>

@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSocket } from "@/components/SocketProvider";
 import { API_ENDPOINTS } from "@/lib/api";
+import cafeConfig from "@/config/cafe.json";
 
 export default function OrderTrackingPage() {
   const [order, setOrder] = useState(null);
@@ -135,7 +136,7 @@ export default function OrderTrackingPage() {
     {
       id: 'Pending',
       label: 'Ticket received',
-      desc: 'Sent to Luna Cafe kitchen',
+      desc: `Sent to ${cafeConfig.name} kitchen`,
       icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'
     },
     {
@@ -153,7 +154,7 @@ export default function OrderTrackingPage() {
     {
       id: 'Completed',
       label: 'Order completed',
-      desc: 'Served. Thank you for visiting Luna Cafe',
+      desc: `Served. Thank you for visiting ${cafeConfig.name}`,
       icon: 'M5 13l4 4L19 7'
     }
   ];
@@ -180,7 +181,7 @@ export default function OrderTrackingPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <p className="text-xs font-medium text-primary mb-1">Luna Cafe · Jaipur</p>
+            <p className="text-xs font-medium text-primary mb-1">{cafeConfig.fullName}</p>
             <h1 className="text-3xl font-medium text-text-main mb-2">Order sent</h1>
             <p className="text-text-muted text-sm tabular-nums">
               Preparing order for {order.table_number === 'Takeaway' ? 'Takeaway (Outside)' : `Table ${order.table_number || '—'}`}
@@ -219,7 +220,7 @@ export default function OrderTrackingPage() {
                   Order cancelled
                 </h2>
                 <p className="text-text-main text-sm">
-                  This order was cancelled by Luna Cafe staff. Speak with the counter if you need help.
+                  This order was cancelled by {cafeConfig.name} staff. Speak with the counter if you need help.
                 </p>
               </div>
             ) : order.status === 'Ready' || order.status === 'Completed' ? (
@@ -228,7 +229,7 @@ export default function OrderTrackingPage() {
                   {order.status === 'Completed' ? 'Order completed' : 'Your order is ready'}
                 </h2>
                 <p className="text-text-main text-sm">
-                  {order.status === 'Completed' ? 'Thank you for dining with Luna Cafe' : 'Collect your order from the counter'}
+                  {order.status === 'Completed' ? `Thank you for dining with ${cafeConfig.name}` : 'Collect your order from the counter'}
                 </p>
               </div>
             ) : (
@@ -343,9 +344,9 @@ export default function OrderTrackingPage() {
                 <div className="flex items-center justify-between gap-2 pt-1 text-xs text-text-muted">
                   <span>Need help? Owner support</span>
                   <div className="flex items-center gap-2">
-                    <a href="tel:+917891203120" className="text-primary font-medium hover:underline">Call</a>
+                    <a href={`tel:+91${cafeConfig.supportPhone}`} className="text-primary font-medium hover:underline">Call</a>
                     <span>·</span>
-                    <a href="https://wa.me/917891203120" target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">WhatsApp</a>
+                    <a href={`https://wa.me/91${cafeConfig.supportPhone}`} target="_blank" rel="noopener noreferrer" className="text-primary font-medium hover:underline">WhatsApp</a>
                   </div>
                 </div>
               </div>
