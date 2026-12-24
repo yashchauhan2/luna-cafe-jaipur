@@ -50,7 +50,7 @@ function formatOrder(o, { includePhone = false } = {}) {
  * Any "price" sent by the client is ignored.
  */
 async function createOrder(req, res) {
-  const { table_number, items, payment_method, customer_name, customer_phone, upi_utr } = req.body || {};
+  const { table_number, items, payment_method, customer_name, customer_phone, upi_utr, payment_confirmed } = req.body || {};
 
   // --- 1. Basic field validation ---
   if (!table_number || typeof table_number !== 'string' || table_number.trim().length === 0) {
@@ -79,10 +79,11 @@ async function createOrder(req, res) {
     return res.status(400).json({ success: false, error: 'Only Online UPI QR payment is accepted' });
   }
 
-  const cleanUtr = typeof upi_utr === 'string' ? upi_utr.trim().slice(0, 40) : '';
-  if (!/^[a-zA-Z0-9_-]{4,40}$/.test(cleanUtr)) {
-    return res.status(400).json({ success: false, error: 'Enter your UPI Transaction ID / Reference (at least 4 characters) after completing payment' });
+  if (payment_confirmed !== true) {
+    return res.status(400).json({ success: false, error: 'Please complete the UPI QR payment before submitting your order' });
   }
+
+  const cleanUtr = typeof upi_utr === 'string' ? upi_utr.trim().slice(0, 40) : '';
 
   // --- 2. Per-item structure validation (price is deliberately NOT read from the client) ---
   for (let i = 0; i < items.length; i++) {

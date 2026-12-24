@@ -17,7 +17,6 @@ export default function CartPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [nameError, setNameError] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
-  const [upiUtr, setUpiUtr] = useState("");
   const [upiId, setUpiId] = useState("9511365436@okbizaxis");
   const [supportPhone, setSupportPhone] = useState("7891203120");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -111,7 +110,7 @@ export default function CartPage() {
   const total = Math.round((subtotal + taxes) * 100) / 100;
   const totalItemsCount = Object.values(cart).reduce((a, b) => a + b, 0);
 
-  const createPaidOrder = async (cleanUtr) => {
+  const createPaidOrder = async () => {
     const finalTable = tableNumber.trim();
     if (!finalTable) {
       throw new Error("Select a table or Takeaway before placing an order");
@@ -122,7 +121,7 @@ export default function CartPage() {
       customer_name: customerName.trim(),
       customer_phone: customerPhone.trim() || '',
       payment_method: 'Online',
-      upi_utr: cleanUtr,
+      payment_confirmed: true,
       items: cartItems.map(i => ({
         menu_item_id: i.id,
         quantity: i.quantity
@@ -142,7 +141,7 @@ export default function CartPage() {
     return await res.json();
   };
 
-  const navigateToTracking = (orderId, cleanUtr) => {
+  const navigateToTracking = (orderId) => {
     localStorage.removeItem('cart');
     const prepTime = Math.floor(Math.random() * 10) + 10;
     const currentOrder = {
@@ -150,7 +149,6 @@ export default function CartPage() {
       status: 'Pending',
       payment_status: 'Paid',
       payment_method: 'Online',
-      upi_utr: cleanUtr,
       table_number: tableNumber,
       customer_name: customerName.trim(),
       items: cartItems,
@@ -185,21 +183,15 @@ export default function CartPage() {
     setIsQrModalOpen(true);
   };
 
-  const handleConfirmQrPayment = async (e) => {
-    e.preventDefault();
+  const handleConfirmQrPayment = async () => {
     if (isProcessing) return;
-    const cleanUtr = upiUtr.trim();
-    if (!/^[a-zA-Z0-9_-]{4,40}$/.test(cleanUtr)) {
-      showToast({ type: 'error', message: 'Enter your UPI Transaction ID / Ref No. (min 4 characters) after paying' });
-      return;
-    }
 
     setIsProcessing(true);
     try {
-      const orderData = await createPaidOrder(cleanUtr);
+      const orderData = await createPaidOrder();
       const orderId = orderData.order_id;
       setIsQrModalOpen(false);
-      navigateToTracking(orderId, cleanUtr);
+      navigateToTracking(orderId);
     } catch (err) {
       console.error('Order submit error:', err);
       showToast({
@@ -493,36 +485,21 @@ export default function CartPage() {
               <span>Open PhonePe / GPay / Paytm app</span>
             </a>
 
-            <form onSubmit={handleConfirmQrPayment} className="space-y-3">
-              <div>
-                <label htmlFor="upi-utr-input" className="block text-xs font-medium text-text-muted mb-1">
-                  UPI Ref / Transaction ID (UTR) <span className="text-primary">*</span>
-                </label>
-                <input
-                  id="upi-utr-input"
-                  type="text"
-                  required
-                  minLength={4}
-                  maxLength={40}
-                  placeholder="Enter last 4+ digits or 12-digit UTR"
-                  value={upiUtr}
-                  onChange={(e) => setUpiUtr(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-lg h-10 px-3 text-sm tabular-nums text-text-main focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                />
-                <p className="text-[11px] text-text-muted mt-1">
-                  Order is sent to the kitchen only after you pay and enter your UPI Ref ID.
-                </p>
-              </div>
+            <div className="space-y-3">
+              <p className="text-xs text-text-muted text-center">
+                Pay ₹{total.toFixed(2)} via QR first, then tap below to send your order to the kitchen.
+              </p>
 
               <Button
-                type="submit"
+                type="button"
+                onClick={handleConfirmQrPayment}
                 disabled={isProcessing}
                 variant="primary"
                 className="h-11 text-sm font-medium"
               >
-                {isProcessing ? 'Sending to kitchen...' : 'I have paid · Send order to kitchen'}
+                {isProcessing ? 'Sending to kitchen...' : 'I have paid'}
               </Button>
-            </form>
+            </div>
 
             <div className="mt-4 pt-3 border-t border-border text-center">
               <a

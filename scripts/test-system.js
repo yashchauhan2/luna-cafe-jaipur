@@ -139,15 +139,15 @@ async function runTests() {
     }
   });
 
-  // 6. Create Dine-In Order (Reject Missing Name / Cash / Missing UTR; Enforce Server-Side Price + GST)
+  // 6. Create Dine-In Order (Reject Missing Name / Cash / Unconfirmed Payment; Enforce Server-Side Price + GST)
   let createdOrderId = null;
-  await test('Create Dine-In Order (Mandatory Name, UPI QR UTR, Server-Side Price + GST)', async () => {
+  await test('Create Dine-In Order (Mandatory Name, Confirmed UPI Payment, Server-Side Price + GST)', async () => {
     if (!sampleItem) throw new Error('No menu item available to order');
 
     const noNameRes = await request('POST', '/api/orders', {
       table_number: '3',
       payment_method: 'Online',
-      upi_utr: '435198231234',
+      payment_confirmed: true,
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
     if (noNameRes.status !== 400) throw new Error(`Expected 400 for missing customer_name, got ${noNameRes.status}`);
@@ -156,25 +156,25 @@ async function runTests() {
       table_number: '3',
       customer_name: 'Test Customer',
       payment_method: 'Cash',
-      upi_utr: '435198231234',
+      payment_confirmed: true,
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
     if (cashRes.status !== 400) throw new Error(`Expected 400 for disallowed Cash payment, got ${cashRes.status}`);
 
-    const noUtrRes = await request('POST', '/api/orders', {
+    const unconfirmedRes = await request('POST', '/api/orders', {
       table_number: '3',
       customer_name: 'Test Customer',
       payment_method: 'Online',
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
-    if (noUtrRes.status !== 400) throw new Error(`Expected 400 for missing upi_utr, got ${noUtrRes.status}`);
+    if (unconfirmedRes.status !== 400) throw new Error(`Expected 400 for unconfirmed payment, got ${unconfirmedRes.status}`);
 
     const orderPayload = {
       table_number: '3',
       customer_name: 'Test Customer',
       customer_phone: '9876543210',
       payment_method: 'Online',
-      upi_utr: '435198231234',
+      payment_confirmed: true,
       items: [
         {
           menu_item_id: sampleItem.id,
@@ -196,8 +196,8 @@ async function runTests() {
     if (res.body.order.total_price !== expectedTotal) {
       throw new Error(`Expected total ${expectedTotal}, got ${res.body.order.total_price}`);
     }
-    if (res.body.order.payment_status !== 'Paid' || res.body.order.upi_utr !== '435198231234') {
-      throw new Error('Expected Paid status and upi_utr stored on QR-confirmed order');
+    if (res.body.order.payment_status !== 'Paid') {
+      throw new Error('Expected Paid status on confirmed QR order');
     }
     if (res.body.order.customer_phone !== undefined) {
       throw new Error('Customer phone should not be returned on createOrder response');
@@ -213,7 +213,7 @@ async function runTests() {
       table_number: '3',
       customer_name: 'Test Repeat Guest',
       payment_method: 'Online',
-      upi_utr: '435198239999',
+      payment_confirmed: true,
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
     if (repeatRes.status !== 201 || !repeatRes.body.order_id) {
@@ -225,7 +225,7 @@ async function runTests() {
       table_number: 'Takeaway',
       customer_name: 'Outside Guest',
       payment_method: 'Online',
-      upi_utr: '435198235555',
+      payment_confirmed: true,
       items: [{ menu_item_id: sampleItem.id, quantity: 1 }]
     });
     if (takeawayRes.status !== 201 || takeawayRes.body.order.table_number !== 'Takeaway') {
